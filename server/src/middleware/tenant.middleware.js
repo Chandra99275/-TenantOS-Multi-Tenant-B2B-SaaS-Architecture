@@ -1,31 +1,39 @@
 
-import { query } from "../config/db.js";
+import mongoose from "../config/db.js";
+import Tenant from "../models/tenant.model.js";
 
+// ============================================
+// RESOLVE TENANT FROM AUTHENTICATED USER
+// ============================================
 export const resolveTenant = async (req, res, next) => {
   try {
-    if (!req.user?.tenantId) {
+    const tenantId = req.user?.tenantId || req.user?.tenant_id;
+
+    if (!tenantId) {
       return res.status(401).json({
         success: false,
         message: "Authenticated tenant information is missing.",
       });
     }
 
-    const result = await query(
-      `SELECT id, name, slug, status
-       FROM tenants
-       WHERE id = $1
-       LIMIT 1`,
-      [req.user.tenantId]
-    );
-
-    if (result.rowCount === 0) {
+    // Validate MongoDB ObjectId before querying.
+    if (!mongoose.isValidObjectId(tenantId)) {
       return res.status(404).json({
         success: false,
         message: "Tenant not found.",
       });
     }
 
-    const tenant = result.rows[0];
+    const tenant = await Tenant.findById(tenantId)
+      .select("name slug status")
+      .lean();
+
+    if (!tenant) {
+      return res.status(404).json({
+        success: false,
+        message: "Tenant not found.",
+      });
+    }
 
     if (tenant.status !== "ACTIVE") {
       return res.status(403).json({
@@ -34,32 +42,38 @@ export const resolveTenant = async (req, res, next) => {
       });
     }
 
+    // Attach tenant context to the request.
     req.tenant = {
-      id: tenant.id,
+      id: String(tenant._id),
       name: tenant.name,
       slug: tenant.slug,
     };
 
-    next();
+    return next();
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
-// Verify that a requested tenant matches the authenticated tenant
+// ============================================
+// VERIFY REQUESTED TENANT ACCESS
+// ============================================
 export const verifyTenantAccess = (req, res, next) => {
   const requestedTenantId =
     req.params.tenantId ||
-    req.body.tenantId ||
-    req.query.tenantId;
+    req.body?.tenantId ||
+    req.query?.tenantId;
 
   if (!requestedTenantId) {
     return next();
   }
 
+  const authenticatedTenantId =
+    req.user?.tenantId || req.user?.tenant_id;
+
   if (
-    String(requestedTenantId) !==
-    String(req.user?.tenantId)
+    !authenticatedTenantId ||
+    String(requestedTenantId) !== String(authenticatedTenantId)
   ) {
     return res.status(403).json({
       success: false,
@@ -67,10 +81,12 @@ export const verifyTenantAccess = (req, res, next) => {
     });
   }
 
-  next();
+  return next();
 };
 
-// Attach authenticated tenant context to request
+// ============================================
+// ATTACH TENANT CONTEXT TO REQUEST
+// ============================================
 export const attachTenantContext = (req, res, next) => {
   if (!req.tenant?.id) {
     return res.status(403).json({
@@ -80,7 +96,11 @@ export const attachTenantContext = (req, res, next) => {
   }
 
   req.tenantId = req.tenant.id;
-  next();
+
+  return next();
 };
 
+// ============================================
+// DEFAULT EXPORT
+// ============================================
 export default resolveTenant;

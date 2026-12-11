@@ -1,63 +1,117 @@
 
-import { query } from "../config/db.js";
+import mongoose from "../config/db.js";
 import bcrypt from "bcrypt";
+import User from "../models/user.model.js";
 
 const SALT_ROUNDS = 12;
 
+// ============================================
+// HELPER: FORMAT USER RESPONSE
+// ============================================
+const formatUser = (user) => {
+  if (!user) return null;
+
+  const data = user.toObject ? user.toObject() : user;
+
+  return {
+    id: String(data._id || data.id),
+    tenant_id: data.tenant_id,
+    first_name: data.first_name,
+    last_name: data.last_name,
+    email: data.email,
+    status: data.status,
+    created_at: data.created_at,
+    ...(data.updated_at ? { updated_at: data.updated_at } : {}),
+  };
+};
+
+// ============================================
+// HELPER: GET CURRENT TENANT ID
+// ============================================
+const getTenantId = (req) =>
+  req.tenant?.id || req.user?.tenantId || req.user?.tenant_id;
+
+// ============================================
 // GET ALL USERS IN CURRENT TENANT
+// ============================================
 export const getUsers = async (req, res, next) => {
   try {
-    const tenantId = req.tenant?.id || req.user.tenantId;
+    const tenantId = getTenantId(req);
+
+    if (!tenantId) {
+      return res.status(400).json({
+        success: false,
+        message: "Tenant ID is required.",
+      });
+    }
 
     const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 10));
+    const limit = Math.min(
+      100,
+      Math.max(1, Number(req.query.limit) || 10)
+    );
+
     const offset = (page - 1) * limit;
 
-    const result = await query(
-      `SELECT id, tenant_id, first_name, last_name,
-              email, status, created_at
-       FROM users
-       WHERE tenant_id = $1
-       ORDER BY created_at DESC
-       LIMIT $2 OFFSET $3`,
-      [tenantId, limit, offset]
-    );
+    const [users, total] = await Promise.all([
+      User.find({ tenant_id: String(tenantId) })
+        .select("-password_hash")
+        .sort({ created_at: -1 })
+        .skip(offset)
+        .limit(limit)
+        .lean(),
 
-    const count = await query(
-      "SELECT COUNT(*) FROM users WHERE tenant_id = $1",
-      [tenantId]
-    );
+      User.countDocuments({
+        tenant_id: String(tenantId),
+      }),
+    ]);
 
     return res.status(200).json({
       success: true,
       data: {
-        users: result.rows,
+        users: users.map(formatUser),
         pagination: {
-          total: Number(count.rows[0].count),
+          total,
           page,
           limit,
+          totalPages: Math.ceil(total / limit),
         },
       },
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
+// ============================================
 // GET USER BY ID
+// ============================================
 export const getUserById = async (req, res, next) => {
   try {
-    const tenantId = req.tenant?.id || req.user.tenantId;
+    const tenantId = getTenantId(req);
 
-    const result = await query(
-      `SELECT id, tenant_id, first_name, last_name,
-              email, status, created_at
-       FROM users
-       WHERE id = $1 AND tenant_id = $2`,
-      [req.params.id, tenantId]
-    );
+    if (!tenantId) {
+      return res.status(400).json({
+        success: false,
+        message: "Tenant ID is required.",
+      });
+    }
 
-    if (result.rowCount === 0) {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    const user = await User.findOne({
+      _id: req.params.id,
+      tenant_id: String(tenantId),
+    })
+      .select("-password_hash")
+      .lean();
+
+    if (!user) {
       return res.status(404).json({
         success: false,
         message: "User not found.",
@@ -66,28 +120,58 @@ export const getUserById = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      data: { user: result.rows[0] },
+      data: {
+        user: formatUser(user),
+      },
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
+// ============================================
 // CREATE USER
+// ============================================
 export const createUser = async (req, res, next) => {
   try {
-    const tenantId = req.tenant?.id || req.user.tenantId;
+    const tenantId = getTenantId(req);
 
     const { firstName, lastName, email, password } = req.body;
 
-    if (!firstName || !lastName || !email || !password) {
+    if (!tenantId) {
+      return res.status(400).json({
+        success: false,
+        message: "Tenant ID is required.",
+      });
+    }
+
+    if (
+      !firstName ||
+      !lastName ||
+      !email ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: "All required fields must be provided.",
       });
     }
 
-    if (password.length < 8) {
+    if (
+      typeof firstName !== "string" ||
+      typeof lastName !== "string" ||
+      typeof email !== "string"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid user details.",
+      });
+    }
+
+    if (
+      typeof password !== "string" ||
+      password.length < 8
+    ) {
       return res.status(400).json({
         success: false,
         message: "Password must contain at least 8 characters.",
@@ -96,77 +180,148 @@ export const createUser = async (req, res, next) => {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    const existing = await query(
-      "SELECT id FROM users WHERE email = $1 AND tenant_id = $2",
-      [normalizedEmail, tenantId]
-    );
+    if (!normalizedEmail) {
+      return res.status(400).json({
+        success: false,
+        message: "Email is required.",
+      });
+    }
 
-    if (existing.rowCount > 0) {
+    // Check whether the email already exists in this tenant.
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+      tenant_id: String(tenantId),
+    }).lean();
+
+    if (existingUser) {
       return res.status(409).json({
         success: false,
         message: "User already exists.",
       });
     }
 
-    const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-
-    const result = await query(
-      `INSERT INTO users
-       (tenant_id, first_name, last_name, email, password_hash, status)
-       VALUES ($1, $2, $3, $4, $5, 'ACTIVE')
-       RETURNING id, tenant_id, first_name, last_name, email, status, created_at`,
-      [
-        tenantId,
-        firstName.trim(),
-        lastName.trim(),
-        normalizedEmail,
-        passwordHash,
-      ]
+    const passwordHash = await bcrypt.hash(
+      password,
+      SALT_ROUNDS
     );
+
+    const user = await User.create({
+      tenant_id: String(tenantId),
+      first_name: firstName.trim(),
+      last_name: lastName.trim(),
+      email: normalizedEmail,
+      password_hash: passwordHash,
+      status: "ACTIVE",
+    });
 
     return res.status(201).json({
       success: true,
       message: "User created successfully.",
-      data: { user: result.rows[0] },
+      data: {
+        user: formatUser(user),
+      },
     });
   } catch (error) {
-    next(error);
+    // Handle duplicate email in case two requests arrive together.
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "User already exists.",
+      });
+    }
+
+    return next(error);
   }
 };
 
+// ============================================
 // UPDATE USER
+// ============================================
 export const updateUser = async (req, res, next) => {
   try {
-    const tenantId = req.tenant?.id || req.user.tenantId;
+    const tenantId = getTenantId(req);
+
     const { firstName, lastName, status } = req.body;
 
-    const allowedStatuses = ["ACTIVE", "INACTIVE", "SUSPENDED"];
+    if (!tenantId) {
+      return res.status(400).json({
+        success: false,
+        message: "Tenant ID is required.",
+      });
+    }
 
-    if (status && !allowedStatuses.includes(status)) {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    const allowedStatuses = [
+      "ACTIVE",
+      "INACTIVE",
+      "SUSPENDED",
+    ];
+
+    if (
+      status !== undefined &&
+      !allowedStatuses.includes(status)
+    ) {
       return res.status(400).json({
         success: false,
         message: "Invalid user status.",
       });
     }
 
-    const result = await query(
-      `UPDATE users
-       SET first_name = COALESCE($1, first_name),
-           last_name = COALESCE($2, last_name),
-           status = COALESCE($3, status),
-           updated_at = NOW()
-       WHERE id = $4 AND tenant_id = $5
-       RETURNING id, tenant_id, first_name, last_name, email, status`,
-      [
-        firstName?.trim() || null,
-        lastName?.trim() || null,
-        status || null,
-        req.params.id,
-        tenantId,
-      ]
-    );
+    if (
+      firstName !== undefined &&
+      (typeof firstName !== "string" || !firstName.trim())
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "First name cannot be empty.",
+      });
+    }
 
-    if (result.rowCount === 0) {
+    if (
+      lastName !== undefined &&
+      (typeof lastName !== "string" || !lastName.trim())
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Last name cannot be empty.",
+      });
+    }
+
+    const updates = {};
+
+    if (firstName !== undefined) {
+      updates.first_name = firstName.trim();
+    }
+
+    if (lastName !== undefined) {
+      updates.last_name = lastName.trim();
+    }
+
+    if (status !== undefined) {
+      updates.status = status;
+    }
+
+    const user = await User.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        tenant_id: String(tenantId),
+      },
+      {
+        $set: updates,
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    ).select("-password_hash");
+
+    if (!user) {
       return res.status(404).json({
         success: false,
         message: "User not found.",
@@ -176,27 +331,53 @@ export const updateUser = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: "User updated successfully.",
-      data: { user: result.rows[0] },
+      data: {
+        user: formatUser(user),
+      },
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
+// ============================================
 // DEACTIVATE USER
-export const deleteUser = async (req, res, next) => {
+// ============================================
+export const deactivateUser = async (req, res, next) => {
   try {
-    const tenantId = req.tenant?.id || req.user.tenantId;
+    const tenantId = getTenantId(req);
 
-    const result = await query(
-      `UPDATE users
-       SET status = 'INACTIVE', updated_at = NOW()
-       WHERE id = $1 AND tenant_id = $2
-       RETURNING id, email, status`,
-      [req.params.id, tenantId]
-    );
+    if (!tenantId) {
+      return res.status(400).json({
+        success: false,
+        message: "Tenant ID is required.",
+      });
+    }
 
-    if (result.rowCount === 0) {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    const user = await User.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        tenant_id: String(tenantId),
+      },
+      {
+        $set: {
+          status: "INACTIVE",
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    ).select("-password_hash");
+
+    if (!user) {
       return res.status(404).json({
         success: false,
         message: "User not found.",
@@ -206,9 +387,16 @@ export const deleteUser = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: "User deactivated successfully.",
-      data: { user: result.rows[0] },
+      data: {
+        user: formatUser(user),
+      },
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
+
+// ============================================
+// BACKWARD COMPATIBILITY
+// ============================================
+export const deleteUser = deactivateUser;

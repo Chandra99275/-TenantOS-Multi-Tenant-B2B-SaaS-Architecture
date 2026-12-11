@@ -1,75 +1,56 @@
 
-import pg from "pg";
+import mongoose from "mongoose";
 import env from "./env.js";
 
-const { Pool } = pg;
-
-const pool = new Pool({
-  connectionString: env.DATABASE_URL,
-
-  max: 20,
-  min: 2,
-
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000,
-
-  ssl: env.DB_SSL
-    ? { rejectUnauthorized: true }
-    : false,
-
-  application_name: "tenantos-server",
-});
-
-// PostgreSQL connection error handling
-pool.on("error", (error) => {
-  console.error("Unexpected PostgreSQL pool error:", error);
-});
-
-// Test database connection
+// ============================================
+// MONGODB CONNECTION
+// ============================================
 export const connectDB = async () => {
-  let client;
-
   try {
-    client = await pool.connect();
+    if (!env.DATABASE_URL) {
+      throw new Error("DATABASE_URL is missing from .env");
+    }
 
-    const result = await client.query(
-      "SELECT NOW() AS current_time, current_database() AS database_name"
-    );
+    await mongoose.connect(env.DATABASE_URL, {
+      serverSelectionTimeoutMS: 10000,
+      socketTimeoutMS: 45000,
+    });
 
-    console.log("PostgreSQL connected successfully");
-    console.log("Database:", result.rows[0].database_name);
-    console.log("Database time:", result.rows[0].current_time);
+    console.log("\n==================================");
+    console.log(" MongoDB Connected Successfully");
+    console.log("==================================");
+    console.log("Database:", mongoose.connection.name);
+    console.log("Host:", mongoose.connection.host);
+    console.log("==================================\n");
 
     return true;
   } catch (error) {
-    console.error("PostgreSQL connection failed:", error.message);
+    console.error("MongoDB connection failed:", error.message);
     throw error;
-  } finally {
-    client?.release();
   }
 };
 
-// Reusable query function
-export const query = (text, params = []) => {
-  return pool.query(text, params);
+// ============================================
+// DATABASE CONNECTION STATUS
+// ============================================
+export const isDBConnected = () => {
+  return mongoose.connection.readyState === 1;
 };
 
-// Get a dedicated database client
-export const getClient = async () => {
-  return pool.connect();
-};
-
-// Graceful database shutdown
+// ============================================
+// GRACEFUL DATABASE SHUTDOWN
+// ============================================
 export const closeDB = async () => {
   try {
-    await pool.end();
-    console.log("PostgreSQL connection pool closed");
+    await mongoose.disconnect();
+    console.log("MongoDB connection closed successfully.");
   } catch (error) {
-    console.error("Error closing PostgreSQL pool:", error);
+    console.error("MongoDB shutdown failed:", error.message);
     throw error;
   }
 };
 
-export { pool };
-
-export default pool;
+// ============================================
+// DEFAULT EXPORT
+// ============================================
+export default mongoose;

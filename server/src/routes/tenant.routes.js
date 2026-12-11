@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 
 import {
@@ -17,25 +18,33 @@ import {
 
 const router = Router();
 
-// All tenant-management routes require authentication
-// and platform administrator privileges.
+// Authentication required for all tenant routes
 router.use(authenticate);
+
+// Load user roles
 router.use(loadUserRoles);
+
+// Only platform administrators can manage tenants
 router.use(authorizePlatformAdmin);
 
-// Create a tenant
+// POST /api/v1/tenants
+// Create a new tenant
 router.post("/", createTenant);
 
+// GET /api/v1/tenants
 // Get all tenants
 router.get("/", getTenants);
 
-// Get a tenant by ID
+// GET /api/v1/tenants/:id
+// Get tenant details
 router.get("/:id", getTenantById);
 
+// PUT /api/v1/tenants/:id
 // Update tenant details
 router.put("/:id", updateTenant);
 
-// Deactivate a tenant
+// DELETE /api/v1/tenants/:id
+// Deactivate tenant
 router.delete("/:id", deactivateTenant);
 
 export default router;
