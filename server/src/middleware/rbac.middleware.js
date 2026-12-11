@@ -1,11 +1,70 @@
 
-import { query } from "../config/db.js";
+import mongoose from "../config/db.js";
 
-// Normalize role names
+// MongoDB models.
+// These use the existing collection names from your PostgreSQL design.
+const createCollectionModel = (modelName, collectionName) => {
+  const schema = new mongoose.Schema(
+    {},
+    {
+      strict: false,
+      collection: collectionName,
+      versionKey: false,
+    }
+  );
+
+  return mongoose.models[modelName] ||
+    mongoose.model(modelName, schema);
+};
+
+const UserRole = createCollectionModel("UserRole", "user_roles");
+const Role = createCollectionModel("Role", "roles");
+const RolePermission = createCollectionModel(
+  "RolePermission",
+  "role_permissions"
+);
+const Permission = createCollectionModel(
+  "Permission",
+  "permissions"
+);
+
+// Normalize role names.
 const normalizeRole = (role) =>
-  String(role).trim().toLowerCase().replace(/-/g, "_");
+  String(role || "")
+    .trim()
+    .toLowerCase()
+    .replace(/-/g, "_");
 
-// Load user roles from PostgreSQL
+// Convert an ID into possible MongoDB ID formats.
+const getIdCandidates = (id) => {
+  if (!id) return [];
+
+  const value = String(id);
+  const candidates = [value];
+
+  if (mongoose.isValidObjectId(value)) {
+    candidates.push(new mongoose.Types.ObjectId(value));
+  }
+
+  return candidates;
+};
+
+// Extract unique IDs from MongoDB documents.
+const getUniqueIds = (documents, field) => {
+  const ids = new Map();
+
+  for (const document of documents) {
+    const value = document[field];
+
+    if (value !== undefined && value !== null) {
+      ids.set(String(value), value);
+    }
+  }
+
+  return [...ids.values()];
+};
+
+// Load user roles from MongoDB.
 export const loadUserRoles = async (req, res, next) => {
   try {
     if (!req.user?.id || !req.user?.tenantId) {
@@ -15,28 +74,42 @@ export const loadUserRoles = async (req, res, next) => {
       });
     }
 
-    const result = await query(
-      `SELECT r.id, r.name
-       FROM user_roles ur
-       INNER JOIN roles r ON r.id = ur.role_id
-       WHERE ur.user_id = $1
-         AND ur.tenant_id = $2`,
-      [req.user.id, req.user.tenantId]
-    );
+    const userIds = getIdCandidates(req.user.id);
+    const tenantIds = getIdCandidates(req.user.tenantId);
 
-    req.user.roles = result.rows.map((row) =>
-      normalizeRole(row.name)
-    );
+    const userRoleAssignments = await UserRole.find({
+      user_id: { $in: userIds },
+      tenant_id: { $in: tenantIds },
+    }).lean();
+
+    if (!userRoleAssignments.length) {
+      req.user.roles = [];
+      req.user.primaryRole = null;
+      return next();
+    }
+
+    const roleIds = getUniqueIds(userRoleAssignments, "role_id");
+    const roleIdCandidates = roleIds.flatMap(getIdCandidates);
+
+    const roles = await Role.find({
+      _id: { $in: roleIdCandidates },
+    })
+      .select("name")
+      .lean();
+
+    req.user.roles = roles
+      .map((role) => normalizeRole(role.name))
+      .filter(Boolean);
 
     req.user.primaryRole = req.user.roles[0] || null;
 
-    next();
+    return next();
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
-// Check whether the user has at least one allowed role
+// Check whether the user has at least one allowed role.
 export const authorizeRoles = (...allowedRoles) => {
   const normalizedAllowedRoles = allowedRoles.map(normalizeRole);
 
@@ -61,11 +134,11 @@ export const authorizeRoles = (...allowedRoles) => {
       });
     }
 
-    next();
+    return next();
   };
 };
 
-// Check permissions from PostgreSQL
+// Check permissions from MongoDB.
 export const authorizePermissions = (...requiredPermissions) => {
   return async (req, res, next) => {
     try {
@@ -83,20 +156,55 @@ export const authorizePermissions = (...requiredPermissions) => {
         });
       }
 
-      const result = await query(
-        `SELECT DISTINCT p.name
-         FROM user_roles ur
-         INNER JOIN role_permissions rp
-           ON rp.role_id = ur.role_id
-         INNER JOIN permissions p
-           ON p.id = rp.permission_id
-         WHERE ur.user_id = $1
-           AND ur.tenant_id = $2`,
-        [req.user.id, req.user.tenantId]
+      const userIds = getIdCandidates(req.user.id);
+      const tenantIds = getIdCandidates(req.user.tenantId);
+
+      // Find the user's role assignments for this tenant.
+      const userRoleAssignments = await UserRole.find({
+        user_id: { $in: userIds },
+        tenant_id: { $in: tenantIds },
+      }).lean();
+
+      if (!userRoleAssignments.length) {
+        return res.status(403).json({
+          success: false,
+          message: "Insufficient permissions.",
+          requiredPermissions,
+        });
+      }
+
+      const roleIds = getUniqueIds(userRoleAssignments, "role_id");
+      const roleIdCandidates = roleIds.flatMap(getIdCandidates);
+
+      // Find permissions assigned to those roles.
+      const rolePermissionAssignments = await RolePermission.find({
+        role_id: { $in: roleIdCandidates },
+      }).lean();
+
+      if (!rolePermissionAssignments.length) {
+        return res.status(403).json({
+          success: false,
+          message: "Insufficient permissions.",
+          requiredPermissions,
+        });
+      }
+
+      const permissionIds = getUniqueIds(
+        rolePermissionAssignments,
+        "permission_id"
       );
 
+      const permissionIdCandidates =
+        permissionIds.flatMap(getIdCandidates);
+
+      const permissions = await Permission.find({
+        _id: { $in: permissionIdCandidates },
+      })
+        .select("name")
+        .lean();
+
       const userPermissions = new Set(
-        result.rows.map((row) => row.name)
+        permissions.map((permission) => permission.name)
       );
 
       const hasAllPermissions = requiredPermissions.every(
@@ -111,14 +219,14 @@ export const authorizePermissions = (...requiredPermissions) => {
         });
       }
 
-      next();
+      return next();
     } catch (error) {
-      next(error);
+      return next(error);
     }
   };
 };
 
-// Check whether the authenticated user is a platform administrator
+// Check whether the authenticated user is a platform administrator.
 export const authorizePlatformAdmin = (...allowedRoles) => {
   const platformRoles = allowedRoles.length
     ? allowedRoles

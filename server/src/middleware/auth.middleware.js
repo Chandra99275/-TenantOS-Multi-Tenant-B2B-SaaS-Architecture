@@ -1,10 +1,14 @@
 
 import jwt from "jsonwebtoken";
-import { query } from "../config/db.js";
+import User from "../models/user.model.js";
 import env from "../config/env.js";
 
+// ============================================
+// AUTHENTICATE USER
+// ============================================
 export const authenticate = async (req, res, next) => {
   try {
+    // Get authorization header
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -14,6 +18,7 @@ export const authenticate = async (req, res, next) => {
       });
     }
 
+    // Extract token
     const token = authHeader.split(" ")[1];
 
     if (!token) {
@@ -23,6 +28,7 @@ export const authenticate = async (req, res, next) => {
       });
     }
 
+    // Verify JWT token
     const decoded = jwt.verify(token, env.JWT_SECRET);
 
     const userId = decoded.userId || decoded.id;
@@ -35,30 +41,21 @@ export const authenticate = async (req, res, next) => {
       });
     }
 
-    const result = await query(
-      `SELECT
-         u.id,
-         u.tenant_id,
-         u.email,
-         u.first_name,
-         u.last_name,
-         u.status
-       FROM users u
-       WHERE u.id = $1
-         AND u.tenant_id = $2
-       LIMIT 1`,
-      [userId, tenantId]
-    );
+    // Find user inside the specified tenant
+    const user = await User.findOne({
+      _id: userId,
+      tenant_id: String(tenantId),
+    }).select("-password_hash");
 
-    if (result.rowCount === 0) {
+    // Check user existence
+    if (!user) {
       return res.status(401).json({
         success: false,
         message: "User account not found.",
       });
     }
 
-    const user = result.rows[0];
-
+    // Check account status
     if (user.status !== "ACTIVE") {
       return res.status(403).json({
         success: false,
@@ -66,17 +63,21 @@ export const authenticate = async (req, res, next) => {
       });
     }
 
+    // Attach authenticated user to request
     req.user = {
-      id: user.id,
-      userId: user.id,
+      id: user._id.toString(),
+      userId: user._id.toString(),
       tenantId: user.tenant_id,
+      tenant_id: user.tenant_id,
       email: user.email,
       firstName: user.first_name,
       lastName: user.last_name,
+      status: user.status,
     };
 
-    next();
+    return next();
   } catch (error) {
+    // JWT errors
     if (
       error.name === "JsonWebTokenError" ||
       error.name === "TokenExpiredError" ||
@@ -91,19 +92,34 @@ export const authenticate = async (req, res, next) => {
       });
     }
 
-    next(error);
+    // Invalid MongoDB ObjectId
+    if (error.name === "CastError") {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid authentication token.",
+      });
+    }
+
+    return next(error);
   }
 };
 
-// Optional authentication
+// ============================================
+// OPTIONAL AUTHENTICATION
+// ============================================
 export const optionalAuthenticate = async (req, res, next) => {
   const authHeader = req.headers.authorization;
 
+  // Continue without authentication
   if (!authHeader) {
     return next();
   }
 
+  // Authenticate if token is supplied
   return authenticate(req, res, next);
 };
 
+// ============================================
+// DEFAULT EXPORT
+// ============================================
 export default authenticate;

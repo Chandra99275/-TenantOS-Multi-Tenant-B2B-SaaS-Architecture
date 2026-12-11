@@ -1,29 +1,63 @@
 
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { query } from "../config/db.js";
+import User from "../models/user.model.js";
 import env from "../config/env.js";
 
 const SALT_ROUNDS = 12;
 
+// ============================================
+// GENERATE JWT TOKEN
+// ============================================
 const generateToken = (user) => {
   return jwt.sign(
     {
-      userId: user.id,
+      userId: user._id.toString(),
       tenantId: user.tenant_id,
       email: user.email,
     },
     env.JWT_SECRET,
-    { expiresIn: env.JWT_EXPIRES_IN }
+    {
+      expiresIn: env.JWT_EXPIRES_IN || "8h",
+    }
   );
 };
 
+// ============================================
+// FORMAT USER RESPONSE
+// ============================================
+const formatUser = (user) => {
+  return {
+    id: user._id.toString(),
+    tenant_id: user.tenant_id,
+    first_name: user.first_name,
+    last_name: user.last_name,
+    email: user.email,
+    status: user.status,
+    created_at: user.created_at,
+  };
+};
+
+// ============================================
 // REGISTER USER
+// ============================================
 export const register = async (req, res, next) => {
   try {
-    const { firstName, lastName, email, password, tenantId } = req.body;
+    const {
+      firstName,
+      lastName,
+      email,
+      password,
+      tenantId,
+    } = req.body;
 
-    if (!firstName || !lastName || !email || !password || !tenantId) {
+    if (
+      !firstName?.trim() ||
+      !lastName?.trim() ||
+      !email?.trim() ||
+      !password ||
+      !tenantId
+    ) {
       return res.status(400).json({
         success: false,
         message: "All registration fields are required.",
@@ -38,78 +72,92 @@ export const register = async (req, res, next) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+    const normalizedTenantId = String(tenantId).trim();
 
-    const existingUser = await query(
-      "SELECT id FROM users WHERE email = $1 AND tenant_id = $2",
-      [normalizedEmail, tenantId]
-    );
+    // Check whether the user already exists in this tenant.
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+      tenant_id: normalizedTenantId,
+    }).lean();
 
-    if (existingUser.rowCount > 0) {
+    if (existingUser) {
       return res.status(409).json({
         success: false,
         message: "User already exists in this organization.",
       });
     }
 
-    const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
-
-    const result = await query(
-      `INSERT INTO users
-       (tenant_id, first_name, last_name, email, password_hash, status)
-       VALUES ($1, $2, $3, $4, $5, 'ACTIVE')
-       RETURNING id, tenant_id, first_name, last_name, email, status, created_at`,
-      [
-        tenantId,
-        firstName.trim(),
-        lastName.trim(),
-        normalizedEmail,
-        hashedPassword,
-      ]
+    // Hash password.
+    const hashedPassword = await bcrypt.hash(
+      password,
+      SALT_ROUNDS
     );
 
-    const user = result.rows[0];
+    // Create user in MongoDB.
+    const user = await User.create({
+      tenant_id: normalizedTenantId,
+      first_name: firstName.trim(),
+      last_name: lastName.trim(),
+      email: normalizedEmail,
+      password_hash: hashedPassword,
+      status: "ACTIVE",
+    });
+
     const token = generateToken(user);
 
     return res.status(201).json({
       success: true,
       message: "Registration successful.",
-      data: { user, token },
+      data: {
+        user: formatUser(user),
+        token,
+      },
     });
   } catch (error) {
+    // Handle duplicate email + tenant combination.
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "User already exists in this organization.",
+      });
+    }
+
     next(error);
   }
 };
 
+// ============================================
 // LOGIN USER
+// ============================================
 export const login = async (req, res, next) => {
   try {
     const { email, password, tenantId } = req.body;
 
-    if (!email || !password || !tenantId) {
+    if (!email?.trim() || !password || !tenantId) {
       return res.status(400).json({
         success: false,
         message: "Email, password and tenant ID are required.",
       });
     }
 
-    const result = await query(
-      `SELECT id, tenant_id, first_name, last_name,
-              email, password_hash, status
-       FROM users
-       WHERE email = $1 AND tenant_id = $2
-       LIMIT 1`,
-      [email.trim().toLowerCase(), tenantId]
-    );
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedTenantId = String(tenantId).trim();
 
-    if (result.rowCount === 0) {
+    // Find user in the specified tenant.
+    // Explicitly select password_hash for password comparison.
+    const user = await User.findOne({
+      email: normalizedEmail,
+      tenant_id: normalizedTenantId,
+    }).select("+password_hash");
+
+    if (!user) {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password.",
       });
     }
 
-    const user = result.rows[0];
-
+    // Verify password.
     const validPassword = await bcrypt.compare(
       password,
       user.password_hash
@@ -124,48 +172,67 @@ export const login = async (req, res, next) => {
 
     const token = generateToken(user);
 
-    delete user.password_hash;
-
     return res.status(200).json({
       success: true,
       message: "Login successful.",
-      data: { user, token },
+      data: {
+        user: formatUser(user),
+        token,
+      },
     });
   } catch (error) {
     next(error);
   }
 };
 
+// ============================================
 // GET CURRENT USER
+// ============================================
 export const getMe = async (req, res, next) => {
   try {
-    const userId = req.user.userId || req.user.id;
+    const userId = req.user?.userId || req.user?.id;
+    const tenantId = req.user?.tenantId || req.user?.tenant_id;
 
-    const result = await query(
-      `SELECT id, tenant_id, first_name, last_name,
-              email, status, created_at
-       FROM users
-       WHERE id = $1 AND tenant_id = $2`,
-      [userId, req.user.tenantId]
-    );
+    if (!userId || !tenantId) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid authentication information.",
+      });
+    }
 
-    if (result.rowCount === 0) {
+    const user = await User.findOne({
+      _id: userId,
+      tenant_id: String(tenantId),
+    });
+
+    if (!user) {
       return res.status(404).json({
         success: false,
         message: "User not found.",
       });
     }
 
+    if (user.status !== "ACTIVE") {
+      return res.status(403).json({
+        success: false,
+        message: "This user account is inactive.",
+      });
+    }
+
     return res.status(200).json({
       success: true,
-      data: { user: result.rows[0] },
+      data: {
+        user: formatUser(user),
+      },
     });
   } catch (error) {
     next(error);
   }
 };
 
+// ============================================
 // LOGOUT USER
+// ============================================
 export const logout = async (req, res) => {
   return res.status(200).json({
     success: true,
