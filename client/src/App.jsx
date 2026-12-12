@@ -1,15 +1,22 @@
+
 import React from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
 
 import LandingPage from "./pages/LandingPage";
+import TenantAuth from "./pages/TenantAuth";
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/landingpage" element={<LandingPage />} />
-
+        <Route path="/login" element={<TenantAuth />} />
+        <Route path="/register" element={<TenantAuth />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
