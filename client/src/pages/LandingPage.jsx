@@ -1,114 +1,108 @@
-import React from "react";
+
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
   ShieldCheck,
   Building2,
   Users,
-  Layers3,
-  LockKeyhole,
   Database,
-  Cloud,
+  Globe,
+  LockKeyhole,
   CheckCircle2,
   Menu,
-  Globe,
-  Settings,
-  BarChart3,
-  Workflow,
+  X
 } from "lucide-react";
-
 import "./LandingPage.css";
 
-const LandingPage = () => {
+export default function LandingPage() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
   const features = [
     {
-      icon: <Building2 />,
-      title: "Multi-Tenant Architecture",
+      icon: Building2,
+      title: "Multi-Tenant Management",
       description:
-        "Manage multiple organizations independently with secure tenant-level data isolation.",
+        "Manage multiple organizations from one centralized platform with separate workspaces."
     },
     {
-      icon: <ShieldCheck />,
-      title: "Role-Based Access Control",
+      icon: ShieldCheck,
+      title: "Enterprise Security",
       description:
-        "Control access with flexible permissions and organization-level user roles.",
+        "Protect organization data with tenant-aware authentication and access controls."
     },
     {
-      icon: <Users />,
-      title: "User Management",
+      icon: Users,
+      title: "User & Role Management",
       description:
-        "Manage employees, teams, and organization members from one central platform.",
+        "Create users, assign roles and manage permissions across organizations."
     },
     {
-      icon: <Database />,
-      title: "Secure Data Management",
+      icon: Database,
+      title: "Database Isolation",
       description:
-        "Keep organization data protected with structured database isolation and security.",
+        "Keep tenant information separated through a tenant-aware data architecture."
     },
     {
-      icon: <Workflow />,
-      title: "Workflow Automation",
+      icon: Globe,
+      title: "Custom Domains",
       description:
-        "Simplify business operations with organized processes and approval workflows.",
+        "Give each organization a branded experience with its own domain."
     },
     {
-      icon: <BarChart3 />,
-      title: "Business Analytics",
+      icon: LockKeyhole,
+      title: "Access Control",
       description:
-        "Understand business activity through centralized dashboards and reports.",
-    },
+        "Control who can access resources with flexible role-based permissions."
+    }
   ];
 
   return (
-    <div className="tenantos-landing">
+    <div className="tenantos-page">
 
-      {/* NAVBAR */}
-      <header className="landing-navbar">
-        <div className="landing-container navbar-content">
+      {/* HERO AND NAVBAR */}
+      <section className="hero-section" id="home">
 
-          <Link to="/" className="brand-logo">
-            <div className="brand-icon">
-              <Layers3 size={23} />
-            </div>
+        <header className="navbar">
+          <a href="#home" className="brand">
+            <div className="brand-icon">T</div>
+            <span>TenantOS</span>
+          </a>
 
-            <span>
-              Tenant<span>OS</span>
-            </span>
-          </Link>
-
-          <nav className="nav-links">
-            <a href="#home">Home</a>
-            <a href="#features">Features</a>
-            <a href="#about">About</a>
-            <a href="#architecture">Architecture</a>
+          <nav className={menuOpen ? "nav-links show" : "nav-links"}>
+            <a href="#home" onClick={() => setMenuOpen(false)}>Home</a>
+            <a href="#features" onClick={() => setMenuOpen(false)}>Features</a>
+            <a href="#about" onClick={() => setMenuOpen(false)}>About</a>
+            <a href="#architecture" onClick={() => setMenuOpen(false)}>Architecture</a>
+            <a href="#contact" onClick={() => setMenuOpen(false)}>Contact</a>
           </nav>
 
-          <div className="navbar-actions">
-            <Link to="/login" className="login-link">
-              Login
+          {/* AUTHENTICATION NAVIGATION */}
+          <div className="nav-actions">
+            <Link to="/login" className="sign-in">
+              Sign In
             </Link>
 
-            <Link to="/register" className="nav-button">
-              Get Started <ArrowRight size={16} />
+            <Link to="/register" className="get-started">
+              Get Started
             </Link>
           </div>
 
-          <button className="mobile-menu" aria-label="Open navigation">
-            <Menu size={25} />
+          <button
+            className="mobile-menu"
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-label="Toggle navigation"
+          >
+            {menuOpen ? <X /> : <Menu />}
           </button>
+        </header>
 
-        </div>
-      </header>
+        <div className="hero-container">
 
-      {/* HERO SECTION */}
-      <section className="hero-section" id="home">
-        <div className="landing-container hero-grid">
-
-          <div className="hero-content">
-
-            <div className="hero-label">
-              <span className="status-dot"></span>
-              MULTI-TENANT SAAS PLATFORM
+          {/* LEFT CONTENT */}
+          <div className="hero-text">
+            <div className="welcome-label">
+              WELCOME TO TENANTOS
             </div>
 
             <h1>
@@ -120,524 +114,287 @@ const LandingPage = () => {
             </h1>
 
             <p className="hero-description">
-              A unified multi-tenant SaaS platform designed to help
-              businesses manage organizations, users, permissions,
-              and operations securely from one place.
+              A smarter way to manage multiple organizations.
+              TenantOS brings secure multi-tenancy, user management,
+              flexible permissions and enterprise administration
+              together in one platform.
             </p>
 
             <div className="hero-buttons">
-              <Link to="/register" className="primary-button">
+              <Link to="/register" className="hero-primary-button">
                 Get Started <ArrowRight size={18} />
               </Link>
 
-              <a href="#about" className="secondary-button">
+              <a href="#features" className="hero-secondary-button">
                 Explore Platform
               </a>
             </div>
 
             <div className="hero-trust">
               <div>
-                <CheckCircle2 size={17} />
-                Secure Architecture
+                <CheckCircle2 size={16} />
+                Secure by design
               </div>
-
               <div>
-                <CheckCircle2 size={17} />
-                Scalable Platform
+                <CheckCircle2 size={16} />
+                Built for scale
               </div>
             </div>
-
           </div>
 
-          {/* DASHBOARD PREVIEW */}
-          <div className="hero-visual">
+          {/* RIGHT DASHBOARD PREVIEW */}
+          <div className="hero-dashboard">
 
             <div className="dashboard-window">
 
               <div className="dashboard-topbar">
-                <div className="dashboard-brand">
-                  <div className="mini-brand-icon">
-                    <Layers3 size={15} />
-                  </div>
-                  TenantOS
+                <div className="window-dots">
+                  <span />
+                  <span />
+                  <span />
                 </div>
 
-                <div className="dashboard-profile">
-                  <span></span>
-                  Admin
+                <strong>TenantOS Platform</strong>
+
+                <div className="live-status">
+                  <span />
+                  Live overview
                 </div>
               </div>
 
-              <div className="dashboard-body">
+              <div className="dashboard-content">
 
-                <div className="dashboard-sidebar">
-                  <div className="sidebar-item active">
-                    <BarChart3 size={16} />
-                    Overview
+                <div className="dashboard-heading">
+                  <div>
+                    <span>PLATFORM OVERVIEW</span>
+                    <h2>Economic Dashboard</h2>
                   </div>
 
-                  <div className="sidebar-item">
-                    <Building2 size={16} />
-                    Organizations
+                  <button>This month⌄</button>
+                </div>
+
+                <div className="dashboard-stats">
+                  <div>
+                    <span>Organizations</span>
+                    <strong>128</strong>
+                    <small>Tenant workspaces</small>
                   </div>
 
-                  <div className="sidebar-item">
-                    <Users size={16} />
-                    Users
-                  </div>
-
-                  <div className="sidebar-item">
-                    <ShieldCheck size={16} />
-                    Security
-                  </div>
-
-                  <div className="sidebar-item">
-                    <Settings size={16} />
-                    Settings
+                  <div>
+                    <span>Total users</span>
+                    <strong>2,480</strong>
+                    <small>Across organizations</small>
                   </div>
                 </div>
 
-                <div className="dashboard-main">
-
-                  <div className="dashboard-heading">
-                    <div>
-                      <h3>Dashboard Overview</h3>
-                      <p>Welcome back, Administrator</p>
-                    </div>
-
-                    <span className="dashboard-date">
-                      Today
-                    </span>
-                  </div>
-
-                  <div className="dashboard-stats">
-
-                    <div className="stat-card">
-                      <div className="stat-icon blue">
-                        <Building2 size={18} />
-                      </div>
-                      <p>Organizations</p>
-                      <h3>24</h3>
-                      <small>Active tenants</small>
-                    </div>
-
-                    <div className="stat-card">
-                      <div className="stat-icon cyan">
-                        <Users size={18} />
-                      </div>
-                      <p>Total Users</p>
-                      <h3>1,280</h3>
-                      <small>Registered users</small>
-                    </div>
-
-                    <div className="stat-card">
-                      <div className="stat-icon purple">
-                        <ShieldCheck size={18} />
-                      </div>
-                      <p>Security</p>
-                      <h3>100%</h3>
-                      <small>Access protected</small>
-                    </div>
-
-                  </div>
-
-                  <div className="dashboard-lower">
-
-                    <div className="chart-card">
-                      <h4>Organization Activity</h4>
-                      <p>Platform usage overview</p>
-
-                      <div className="chart-bars">
-                        {[42, 65, 50, 80, 60, 95, 70, 88].map(
-                          (height, index) => (
-                            <div
-                              className="chart-bar"
-                              key={index}
-                              style={{ height: `${height}%` }}
-                            ></div>
-                          )
-                        )}
-                      </div>
-
-                      <div className="chart-labels">
-                        <span>Mon</span>
-                        <span>Tue</span>
-                        <span>Wed</span>
-                        <span>Thu</span>
-                        <span>Fri</span>
-                        <span>Sat</span>
-                        <span>Sun</span>
-                      </div>
-                    </div>
-
-                    <div className="activity-card">
-                      <h4>Platform Status</h4>
-
-                      <div className="activity-status">
-                        <span className="activity-dot"></span>
-                        All systems operational
-                      </div>
-
-                      <div className="activity-line">
-                        <span>Database</span>
-                        <strong>Healthy</strong>
-                      </div>
-
-                      <div className="activity-line">
-                        <span>Authentication</span>
-                        <strong>Active</strong>
-                      </div>
-
-                      <div className="activity-line">
-                        <span>API Services</span>
-                        <strong>Running</strong>
-                      </div>
-                    </div>
-
-                  </div>
-
+                <div className="chart-legend">
+                  <span><i className="blue" /> Active tenants</span>
+                  <span><i className="orange" /> New users</span>
+                  <span><i className="cyan" /> Usage</span>
                 </div>
+
+                <div className="chart-area">
+                  {[
+                    ["48%", "14%", "7%"],
+                    ["62%", "16%", "8%"],
+                    ["54%", "15%", "8%"],
+                    ["68%", "18%", "9%"],
+                    ["68%", "18%", "9%"],
+                    ["68%", "18%", "9%"],
+                    ["68%", "18%", "9%"]
+                  ].map((bar, index) => (
+                    <div className="chart-column" key={index}>
+                      <div className="bar-stack">
+                        <div
+                          className="bar-cyan"
+                          style={{ height: bar[2] }}
+                        />
+                        <div
+                          className="bar-orange"
+                          style={{ height: bar[1] }}
+                        />
+                        <div
+                          className="bar-blue"
+                          style={{ height: bar[0] }}
+                        />
+                      </div>
+
+                      <span>
+                        {["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL"][index]}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="dashboard-bottom">
+                  <div>
+                    <ShieldCheck size={18} />
+                    <span>Secure Tenant Access</span>
+                  </div>
+                  <strong>Protected</strong>
+                </div>
+
               </div>
             </div>
 
-            <div className="floating-security">
-              <div className="floating-icon">
-                <LockKeyhole size={20} />
+            <div className="security-float">
+              <div className="security-float-icon">
+                <ShieldCheck size={22} />
               </div>
-
               <div>
-                <strong>Secure by Design</strong>
-                <span>Tenant-level isolation</span>
+                <strong>Enterprise Security</strong>
+                <span>Tenant data protection</span>
               </div>
             </div>
 
           </div>
+        </div>
 
+        <div className="hero-bottom">
+          <span>BUILT FOR MODERN ENTERPRISES</span>
+          <div />
+          <span>SECURE</span>
+          <div />
+          <span>SCALABLE</span>
+          <div />
+          <span>FLEXIBLE</span>
         </div>
       </section>
 
-      {/* FEATURES SECTION */}
+      {/* FEATURES */}
       <section className="features-section" id="features">
-        <div className="landing-container">
+        <div className="section-heading">
+          <span className="section-tag">PLATFORM FEATURES</span>
+          <h2>Everything your organization needs.</h2>
+          <p>
+            One unified platform to manage organizations, users,
+            permissions and enterprise resources.
+          </p>
+        </div>
 
-          <div className="section-heading">
-            <span className="section-label">PLATFORM FEATURES</span>
+        <div className="features-grid">
+          {features.map((feature, index) => {
+            const Icon = feature.icon;
 
-            <h2>
-              Everything Your Business Needs
-              <span> in One Platform</span>
-            </h2>
-
-            <p>
-              Powerful tools and infrastructure to simplify
-              organization management and business operations.
-            </p>
-          </div>
-
-          <div className="features-grid">
-            {features.map((feature, index) => (
-              <div className="feature-card" key={index}>
-
+            return (
+              <article className="feature-card" key={index}>
                 <div className="feature-icon">
-                  {feature.icon}
+                  <Icon size={25} />
                 </div>
-
                 <h3>{feature.title}</h3>
-
                 <p>{feature.description}</p>
-
-                <a href="#architecture">
-                  Learn more <ArrowRight size={15} />
-                </a>
-
-              </div>
-            ))}
-          </div>
-
+              </article>
+            );
+          })}
         </div>
       </section>
 
-      {/* ABOUT SECTION */}
+      {/* ABOUT */}
       <section className="about-section" id="about">
-        <div className="landing-container about-grid">
-
-          <div className="about-visual">
-
-            <div className="about-main-card">
-              <div className="about-card-heading">
-                <div className="about-icon">
-                  <Building2 size={22} />
-                </div>
-
-                <div>
-                  <h3>Organization Management</h3>
-                  <p>Centralized administration</p>
-                </div>
-              </div>
-
-              <div className="organization-row">
-                <div className="org-avatar">A</div>
-                <div>
-                  <strong>Organization A</strong>
-                  <span>Independent workspace</span>
-                </div>
-                <CheckCircle2 size={19} />
-              </div>
-
-              <div className="organization-row">
-                <div className="org-avatar cyan-bg">B</div>
-                <div>
-                  <strong>Organization B</strong>
-                  <span>Independent workspace</span>
-                </div>
-                <CheckCircle2 size={19} />
-              </div>
-
-              <div className="organization-row">
-                <div className="org-avatar purple-bg">C</div>
-                <div>
-                  <strong>Organization C</strong>
-                  <span>Independent workspace</span>
-                </div>
-                <CheckCircle2 size={19} />
-              </div>
-
-            </div>
-
-            <div className="about-floating-card">
-              <ShieldCheck size={23} />
-              <div>
-                <strong>Data Isolation</strong>
-                <span>Tenant-level security</span>
-              </div>
-            </div>
-
-          </div>
-
-          <div className="about-content">
-            <span className="section-label">ABOUT TENANTOS</span>
-
-            <h2>
-              Built for Businesses.
-              <br />
-              Designed for <span>Growth.</span>
-            </h2>
+        <div className="about-container">
+          <div className="about-text">
+            <span className="section-tag">ABOUT TENANTOS</span>
+            <h2>One platform. Multiple organizations. Complete control.</h2>
 
             <p>
-              TenantOS is a multi-tenant B2B SaaS architecture
-              designed to provide businesses with a centralized
-              environment for managing organizations, users,
-              and access permissions.
+              TenantOS is designed to simplify enterprise SaaS
+              administration. It provides a centralized platform for
+              managing organizations while keeping their users,
+              permissions and data logically separated.
             </p>
 
-            <p>
-              Each organization operates within its own isolated
-              environment while sharing a scalable application
-              infrastructure.
-            </p>
-
-            <div className="about-points">
-              <div>
-                <CheckCircle2 />
-                Independent tenant environments
-              </div>
-
-              <div>
-                <CheckCircle2 />
-                Centralized platform administration
-              </div>
-
-              <div>
-                <CheckCircle2 />
-                Secure authentication and authorization
-              </div>
-
-              <div>
-                <CheckCircle2 />
-                Scalable business infrastructure
-              </div>
-            </div>
-
-            <Link to="/register" className="primary-button">
-              Explore TenantOS <ArrowRight size={17} />
-            </Link>
+            <a href="#architecture" className="about-link">
+              Explore our architecture <ArrowRight size={17} />
+            </a>
           </div>
 
+          <div className="about-card">
+            <div className="about-card-icon">
+              <ShieldCheck size={32} />
+            </div>
+            <h3>Security at every layer</h3>
+            <p>
+              Tenant-aware access management and isolated organization
+              environments form the foundation of the platform.
+            </p>
+            <div className="about-card-footer">
+              <CheckCircle2 size={17} />
+              <span>Designed for enterprise use</span>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* ARCHITECTURE SECTION */}
+      {/* ARCHITECTURE */}
       <section className="architecture-section" id="architecture">
-        <div className="landing-container">
+        <div className="section-heading">
+          <span className="section-tag">OUR ARCHITECTURE</span>
+          <h2>One platform. Independent tenant environments.</h2>
+          <p>
+            A centralized management layer connects to separate
+            organization environments.
+          </p>
+        </div>
 
-          <div className="section-heading">
-            <span className="section-label">SYSTEM ARCHITECTURE</span>
-
-            <h2>
-              One Infrastructure.
-              <span> Multiple Organizations.</span>
-            </h2>
-
-            <p>
-              A structured architecture that supports independent
-              organizations through a shared application platform.
-            </p>
+        <div className="architecture-diagram">
+          <div className="architecture-main">
+            <LockKeyhole size={23} />
+            <div>
+              <strong>TenantOS Platform</strong>
+              <span>Centralized management layer</span>
+            </div>
           </div>
 
-          <div className="architecture-card">
-
-            <div className="architecture-platform">
-              <div className="architecture-icon">
-                <Cloud size={25} />
-              </div>
-
-              <div>
-                <h3>TenantOS Platform</h3>
-                <p>Centralized application infrastructure</p>
-              </div>
-            </div>
-
-            <div className="architecture-connector"></div>
-
-            <div className="architecture-services">
-              <div>
-                <ShieldCheck />
-                <span>Authentication</span>
-              </div>
-
-              <div>
-                <Users />
-                <span>User Management</span>
-              </div>
-
-              <div>
-                <LockKeyhole />
-                <span>Access Control</span>
-              </div>
-            </div>
-
-            <div className="architecture-connector"></div>
-
-            <div className="tenant-grid">
-
-              <div className="tenant-box">
-                <div className="tenant-box-icon">
-                  <Building2 />
-                </div>
-                <h4>Tenant A</h4>
-                <p>Organization Workspace</p>
-                <span>Isolated Data</span>
-              </div>
-
-              <div className="tenant-box">
-                <div className="tenant-box-icon">
-                  <Building2 />
-                </div>
-                <h4>Tenant B</h4>
-                <p>Organization Workspace</p>
-                <span>Isolated Data</span>
-              </div>
-
-              <div className="tenant-box">
-                <div className="tenant-box-icon">
-                  <Building2 />
-                </div>
-                <h4>Tenant C</h4>
-                <p>Organization Workspace</p>
-                <span>Isolated Data</span>
-              </div>
-
-            </div>
-
+          <div className="architecture-lines">
+            <span />
+            <span />
+            <span />
           </div>
 
+          <div className="architecture-tenants">
+            {["Organization A", "Organization B", "Organization C"].map(
+              (name) => (
+                <div className="architecture-tenant" key={name}>
+                  <Building2 size={24} />
+                  <strong>{name}</strong>
+                  <span>Tenant workspace</span>
+                </div>
+              )
+            )}
+          </div>
         </div>
       </section>
 
-      {/* CTA SECTION */}
-      <section className="cta-section">
-        <div className="landing-container cta-content">
-
-          <div>
-            <span>GET STARTED WITH TENANTOS</span>
-
-            <h2>
-              Manage Every Organization.
-              <br />
-              From One Secure Platform.
-            </h2>
-
-            <p>
-              Build a more organized and scalable business
-              environment with TenantOS.
-            </p>
-          </div>
-
-          <Link to="/register" className="cta-button">
-            Get Started <ArrowRight size={18} />
-          </Link>
-
+      {/* CONTACT CTA */}
+      <section className="contact-section" id="contact">
+        <div>
+          <span>START WITH TENANTOS</span>
+          <h2>Build your enterprise platform with confidence.</h2>
+          <p>
+            Bring organization management and secure access control
+            into one platform.
+          </p>
         </div>
+
+        <Link to="/register">
+          Get Started <ArrowRight size={18} />
+        </Link>
       </section>
 
       {/* FOOTER */}
-      <footer className="landing-footer">
-        <div className="landing-container">
+      <footer className="footer">
+        <a href="#home" className="brand">
+          <div className="brand-icon">T</div>
+          <span>TenantOS</span>
+        </a>
 
-          <div className="footer-main">
+        <p>
+          © {new Date().getFullYear()} TenantOS. All rights reserved.
+        </p>
 
-            <div className="footer-brand">
-              <Link to="/" className="brand-logo">
-                <div className="brand-icon">
-                  <Layers3 size={22} />
-                </div>
-
-                <span>
-                  Tenant<span>OS</span>
-                </span>
-              </Link>
-
-              <p>
-                A unified multi-tenant platform for
-                secure and scalable business management.
-              </p>
-            </div>
-
-            <div className="footer-links">
-              <h4>Platform</h4>
-              <a href="#features">Features</a>
-              <a href="#about">About Us</a>
-              <a href="#architecture">Architecture</a>
-            </div>
-
-            <div className="footer-links">
-              <h4>Account</h4>
-              <Link to="/login">Login</Link>
-              <Link to="/register">Register</Link>
-            </div>
-
-            <div className="footer-links">
-              <h4>Technology</h4>
-              <span>React</span>
-              <span>Node.js</span>
-              <span>PostgreSQL</span>
-            </div>
-
-          </div>
-
-          <div className="footer-bottom">
-            <p>© {new Date().getFullYear()} TenantOS. All rights reserved.</p>
-
-            <span>
-              Built for secure, scalable business management.
-            </span>
-          </div>
-
-        </div>
+        <a href="#home">Back to top ↑</a>
       </footer>
 
     </div>
   );
-};
-
-export default LandingPage;
+}

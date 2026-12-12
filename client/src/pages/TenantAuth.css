@@ -1,0 +1,506 @@
+
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap");
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+.tenant-auth-page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 0.95fr 1.05fr;
+  font-family: "DM Sans", sans-serif;
+  background: #ffffff;
+  color: #17243b;
+}
+
+/* LEFT BRAND SECTION */
+
+.tenant-brand-section {
+  min-height: 100vh;
+  background: #10233f;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  padding: 65px 9%;
+  position: relative;
+  overflow: hidden;
+}
+
+.tenant-brand-section::before {
+  content: "";
+  position: absolute;
+  width: 400px;
+  height: 400px;
+  border: 1px solid rgba(111, 194, 220, 0.15);
+  border-radius: 50%;
+  right: -180px;
+  top: 15%;
+}
+
+.tenant-brand-section::after {
+  content: "";
+  position: absolute;
+  width: 280px;
+  height: 280px;
+  border: 1px solid rgba(111, 194, 220, 0.12);
+  border-radius: 50%;
+  right: -120px;
+  top: 23%;
+}
+
+.tenant-brand-content {
+  width: 100%;
+  max-width: 540px;
+  margin: auto;
+  position: relative;
+  z-index: 1;
+}
+
+.tenant-logo,
+.tenant-mobile-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: "Manrope", sans-serif;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.tenant-logo-icon {
+  height: 43px;
+  width: 43px;
+  border-radius: 12px;
+  background: #35b7cf;
+  color: #10233f;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 25px;
+  font-weight: 800;
+}
+
+.tenant-brand-heading {
+  margin-top: 105px;
+}
+
+.tenant-eyebrow,
+.tenant-welcome-label {
+  color: #36b9d0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.tenant-brand-heading h1 {
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(35px, 4vw, 49px);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -2px;
+  margin-top: 22px;
+}
+
+.tenant-brand-heading h1 span {
+  color: #4bc0d5;
+}
+
+.tenant-brand-heading p {
+  color: #bdc9d8;
+  font-size: 15px;
+  line-height: 1.9;
+  max-width: 420px;
+  margin-top: 20px;
+}
+
+.tenant-feature-list {
+  margin-top: 65px;
+  display: flex;
+  flex-direction: column;
+  gap: 27px;
+}
+
+.tenant-feature {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+}
+
+.tenant-feature-icon {
+  height: 43px;
+  min-width: 43px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(85, 194, 218, 0.35);
+  color: #54c3d8;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tenant-feature h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 5px;
+}
+
+.tenant-feature p {
+  font-size: 12px;
+  color: #aab9cb;
+  line-height: 1.6;
+}
+
+.tenant-brand-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  margin-top: 85px;
+  padding-top: 23px;
+  color: #9aabc0;
+  font-size: 11px;
+}
+
+/* RIGHT AUTH SECTION */
+
+.tenant-auth-section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 55px 30px;
+  background: #ffffff;
+}
+
+.tenant-auth-container {
+  width: 100%;
+  max-width: 440px;
+}
+
+.tenant-mobile-logo {
+  display: none;
+  color: #10233f;
+  margin-bottom: 40px;
+}
+
+.tenant-auth-header {
+  margin-bottom: 30px;
+}
+
+.tenant-auth-header h2 {
+  font-family: "Manrope", sans-serif;
+  font-size: 29px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  color: #152640;
+  margin-top: 12px;
+}
+
+.tenant-auth-header p {
+  font-size: 14px;
+  color: #78869a;
+  margin-top: 10px;
+  line-height: 1.7;
+}
+
+/* TABS */
+
+.tenant-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #f1f4f8;
+  padding: 5px;
+  border-radius: 9px;
+  margin-bottom: 27px;
+}
+
+.tenant-auth-tabs button {
+  height: 42px;
+  border: none;
+  background: transparent;
+  border-radius: 7px;
+  color: #748197;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.tenant-auth-tabs button.active {
+  background: #ffffff;
+  color: #173b68;
+  box-shadow: 0 2px 8px rgba(20, 42, 75, 0.09);
+}
+
+/* FORM */
+
+.tenant-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.tenant-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tenant-form-group label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #263851;
+}
+
+.optional-label {
+  float: right;
+  font-size: 10px;
+  color: #8995a6;
+  font-weight: 500;
+}
+
+.tenant-form-group input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid #dce3eb;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #172b45;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.tenant-form-group input::placeholder {
+  color: #a3adba;
+}
+
+.tenant-form-group input:focus {
+  border-color: #32aeca;
+  box-shadow: 0 0 0 3px rgba(50, 174, 202, 0.11);
+}
+
+.tenant-form-group small {
+  color: #8995a6;
+  font-size: 11px;
+}
+
+.tenant-password-wrapper {
+  position: relative;
+}
+
+.tenant-password-wrapper input {
+  padding-right: 65px;
+}
+
+.tenant-password-toggle {
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: #269bb8;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* REMEMBER AND FORGOT */
+
+.tenant-form-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: -3px;
+}
+
+.tenant-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #748197;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tenant-remember input {
+  accent-color: #229fbd;
+  cursor: pointer;
+}
+
+.tenant-forgot {
+  color: #269bb8;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: default;
+}
+
+/* SUBMIT BUTTON */
+
+.tenant-submit-button {
+  width: 100%;
+  height: 49px;
+  border: none;
+  border-radius: 7px;
+  background: #173c67;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  margin-top: 5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  transition: background 0.2s ease;
+}
+
+.tenant-submit-button:hover {
+  background: #205486;
+}
+
+.tenant-submit-button:disabled {
+  background: #8298ae;
+  cursor: not-allowed;
+}
+
+.tenant-submit-button span {
+  font-size: 19px;
+}
+
+/* MESSAGES */
+
+.tenant-message {
+  padding: 12px 14px;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.tenant-error {
+  background: #fff0f0;
+  color: #c03939;
+  border: 1px solid #f3cccc;
+}
+
+.tenant-success {
+  background: #ecf9f1;
+  color: #247a48;
+  border: 1px solid #c8ead5;
+}
+
+/* BOTTOM */
+
+.tenant-auth-bottom {
+  text-align: center;
+  margin-top: 29px;
+  color: #8490a0;
+  font-size: 12px;
+}
+
+.tenant-auth-bottom button {
+  border: none;
+  background: transparent;
+  color: #229fbd;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  margin-left: 5px;
+  cursor: pointer;
+}
+
+.tenant-security-note {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 45px;
+  color: #9aa5b3;
+  font-size: 11px;
+}
+
+.tenant-security-note span {
+  color: #26a7bf;
+  font-size: 17px;
+}
+
+/* RESPONSIVE DESIGN */
+
+@media (max-width: 1000px) {
+  .tenant-auth-page {
+    grid-template-columns: 0.85fr 1.15fr;
+  }
+
+  .tenant-brand-section {
+    padding: 45px 7%;
+  }
+
+  .tenant-brand-heading h1 {
+    font-size: 37px;
+  }
+
+  .tenant-feature-list {
+    margin-top: 45px;
+  }
+}
+
+@media (max-width: 768px) {
+  .tenant-auth-page {
+    display: block;
+  }
+
+  .tenant-brand-section {
+    display: none;
+  }
+
+  .tenant-auth-section {
+    min-height: 100vh;
+    padding: 35px 22px;
+    align-items: flex-start;
+  }
+
+  .tenant-auth-container {
+    max-width: 460px;
+    margin: auto;
+  }
+
+  .tenant-mobile-logo {
+    display: flex;
+  }
+
+  .tenant-auth-header h2 {
+    font-size: 26px;
+  }
+
+  .tenant-security-note {
+    margin-top: 35px;
+  }
+}
+
+@media (max-width: 420px) {
+  .tenant-auth-section {
+    padding: 28px 18px;
+  }
+
+  .tenant-auth-header h2 {
+    font-size: 23px;
+  }
+
+  .tenant-auth-header p {
+    font-size: 13px;
+  }
+
+  .tenant-brand-footer {
+    font-size: 10px;
+  }
+}
