@@ -1,12 +1,18 @@
 
 import React, { useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import "./TenantAuth.css";
+
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1";
 
 export default function TenantAuth({ onAuthSuccess }) {
-  const [activeTab, setActiveTab] = useState("login");
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [activeTab, setActiveTab] = useState(
+    location.pathname === "/register" ? "register" : "login"
+  );
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -22,14 +28,15 @@ export default function TenantAuth({ onAuthSuccess }) {
 
   const isRegister = activeTab === "register";
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
+  const handleChange = (event) => {
+    const { name, value } = event.target;
 
-    setForm((prev) => ({
-      ...prev,
-      [name]: name === "tenantSlug"
-        ? value.toLowerCase().trim().replace(/\s+/g, "-")
-        : value,
+    setForm((previous) => ({
+      ...previous,
+      [name]:
+        name === "tenantSlug"
+          ? value.toLowerCase().trim().replace(/\s+/g, "-")
+          : value,
     }));
 
     setError("");
@@ -41,10 +48,14 @@ export default function TenantAuth({ onAuthSuccess }) {
     setError("");
     setSuccess("");
     setShowPassword(false);
+
+    navigate(tab === "register" ? "/register" : "/login", {
+      replace: true,
+    });
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
 
     setError("");
     setSuccess("");
@@ -61,7 +72,7 @@ export default function TenantAuth({ onAuthSuccess }) {
       }
 
       if (!form.invitationToken.trim()) {
-        setError("Invitation token is required.");
+        setError("An invitation token is required.");
         return;
       }
 
@@ -106,49 +117,53 @@ export default function TenantAuth({ onAuthSuccess }) {
       if (!response.ok) {
         throw new Error(
           result.message ||
-          result.error ||
-          result.errors?.[0]?.message ||
-          "Authentication failed. Please try again."
+            result.error ||
+            result.errors?.[0]?.message ||
+            "Authentication failed. Please check your details."
         );
       }
 
       const responseData = result.data || result;
-      const accessToken = responseData.accessToken;
+      const accessToken =
+        responseData.accessToken || responseData.token;
       const user = responseData.user;
 
-      if (accessToken) {
-        localStorage.setItem("token", accessToken);
-        localStorage.setItem("accessToken", accessToken);
-        localStorage.setItem("authToken", accessToken);
+      if (!accessToken) {
+        throw new Error(
+          "The server did not return an access token. Check your login API response."
+        );
       }
+
+      localStorage.setItem("token", accessToken);
+      localStorage.setItem("accessToken", accessToken);
+      localStorage.setItem("authToken", accessToken);
 
       if (user) {
         localStorage.setItem("user", JSON.stringify(user));
       }
 
+      setSuccess(
+        isRegister
+          ? "Registration successful!"
+          : "Login successful! Redirecting..."
+      );
+
       if (onAuthSuccess) {
         onAuthSuccess(responseData);
       } else {
-        setSuccess(
-          isRegister
-            ? "Registration completed successfully!"
-            : "Login successful!"
-        );
+        navigate("/organization/dashboard", { replace: true });
       }
     } catch (err) {
-      setError(err.message || "Something went wrong.");
+      setError(err.message || "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="tenant-auth-page">
-
-      {/* LEFT BRAND SECTION */}
+    <main className="tenant-auth-page">
       <section className="tenant-brand-section">
         <div className="tenant-brand-content">
-
           <div className="tenant-logo">
             <div className="tenant-logo-icon">T</div>
             <span>TenantOS</span>
@@ -201,15 +216,11 @@ export default function TenantAuth({ onAuthSuccess }) {
             <span>© 2026 TenantOS</span>
             <span>Built for modern organizations</span>
           </div>
-
         </div>
       </section>
 
-      {/* RIGHT AUTH SECTION */}
       <section className="tenant-auth-section">
-
         <div className="tenant-auth-container">
-
           <div className="tenant-mobile-logo">
             <div className="tenant-logo-icon">T</div>
             <span>TenantOS</span>
@@ -233,7 +244,6 @@ export default function TenantAuth({ onAuthSuccess }) {
             </p>
           </div>
 
-          {/* TABS */}
           <div className="tenant-auth-tabs">
             <button
               type="button"
@@ -253,7 +263,6 @@ export default function TenantAuth({ onAuthSuccess }) {
           </div>
 
           <form onSubmit={handleSubmit} className="tenant-auth-form">
-
             {isRegister && (
               <div className="tenant-form-group">
                 <label htmlFor="name">Full Name</label>
@@ -345,8 +354,10 @@ export default function TenantAuth({ onAuthSuccess }) {
                 <button
                   type="button"
                   className="tenant-password-toggle"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((value) => !value)}
+                  aria-label={
+                    showPassword ? "Hide password" : "Show password"
+                  }
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>
@@ -371,13 +382,13 @@ export default function TenantAuth({ onAuthSuccess }) {
             )}
 
             {error && (
-              <div className="tenant-message tenant-error">
+              <div className="tenant-message tenant-error" role="alert">
                 {error}
               </div>
             )}
 
             {success && (
-              <div className="tenant-message tenant-success">
+              <div className="tenant-message tenant-success" role="status">
                 {success}
               </div>
             )}
@@ -395,7 +406,6 @@ export default function TenantAuth({ onAuthSuccess }) {
 
               {!loading && <span>→</span>}
             </button>
-
           </form>
 
           <div className="tenant-auth-bottom">
@@ -417,10 +427,8 @@ export default function TenantAuth({ onAuthSuccess }) {
             <span>♢</span>
             Secure organization access powered by TenantOS
           </div>
-
         </div>
       </section>
-
-    </div>
+    </main>
   );
 }
