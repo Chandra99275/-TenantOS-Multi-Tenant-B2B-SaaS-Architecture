@@ -3,54 +3,47 @@ import mongoose from "mongoose";
 import env from "./env.js";
 
 // ============================================
-// MONGODB CONNECTION
+// CONNECT TO MONGODB
 // ============================================
+
 export const connectDB = async () => {
   try {
-    if (!env.DATABASE_URL) {
-      throw new Error("DATABASE_URL is missing from .env");
+    const mongoUri = env.MONGODB_URI;
+
+    if (!mongoUri) {
+      throw new Error("MONGODB_URI is missing from .env");
     }
 
-    await mongoose.connect(env.DATABASE_URL, {
+    await mongoose.connect(mongoUri, {
       serverSelectionTimeoutMS: 10000,
-      socketTimeoutMS: 45000,
     });
 
-    console.log("\n==================================");
-    console.log(" MongoDB Connected Successfully");
-    console.log("==================================");
-    console.log("Database:", mongoose.connection.name);
-    console.log("Host:", mongoose.connection.host);
-    console.log("==================================\n");
+    console.log("====================================");
+    console.log("MongoDB Connected Successfully");
+    console.log(`Database: ${mongoose.connection.name}`);
+    console.log("====================================");
 
-    return true;
   } catch (error) {
-    console.error("MongoDB connection failed:", error.message);
+    console.error("MongoDB Connection Failed:", error.message);
     throw error;
   }
 };
 
 // ============================================
-// DATABASE CONNECTION STATUS
+// CLOSE MONGODB CONNECTION
 // ============================================
-export const isDBConnected = () => {
-  return mongoose.connection.readyState === 1;
-};
 
-// ============================================
-// GRACEFUL DATABASE SHUTDOWN
-// ============================================
 export const closeDB = async () => {
   try {
-    await mongoose.disconnect();
-    console.log("MongoDB connection closed successfully.");
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.connection.close();
+      console.log("MongoDB Connection Closed");
+    }
   } catch (error) {
-    console.error("MongoDB shutdown failed:", error.message);
+    console.error("MongoDB Close Error:", error.message);
     throw error;
   }
 };
 
-// ============================================
-// DEFAULT EXPORT
-// ============================================
-export default mongoose;
+// Default export
+export default connectDB;

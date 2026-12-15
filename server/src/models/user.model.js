@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
@@ -10,6 +9,14 @@ const userSchema = new mongoose.Schema(
       index: true,
     },
 
+    username: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 2,
+      maxlength: 50,
+    },
+
     first_name: {
       type: String,
       required: true,
@@ -18,8 +25,8 @@ const userSchema = new mongoose.Schema(
 
     last_name: {
       type: String,
-      required: true,
       trim: true,
+      default: "",
     },
 
     email: {
@@ -33,6 +40,17 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
       select: false,
+    },
+
+    role: {
+      type: String,
+      enum: [
+        "organization_admin",
+        "employee",
+        "manager",
+        "requester",
+      ],
+      default: "organization_admin",
     },
 
     status: {
@@ -50,8 +68,8 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-// An email can exist in different tenants,
-// but only once within the same tenant.
+// Same email can exist in different companies.
+// Within one company, email must be unique.
 userSchema.index(
   {
     email: 1,
@@ -59,6 +77,20 @@ userSchema.index(
   },
   {
     unique: true,
+  }
+);
+
+// Username uniqueness within a company.
+userSchema.index(
+  {
+    username: 1,
+    tenant_id: 1,
+  },
+  {
+    unique: true,
+    partialFilterExpression: {
+      username: { $type: "string" },
+    },
   }
 );
 

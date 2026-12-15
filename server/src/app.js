@@ -1,3 +1,4 @@
+
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -15,41 +16,98 @@ import {
 
 const app = express();
 
-// Trust proxy (configure according to your deployment environment)
+// --------------------------------------------------
+// TRUST PROXY
+// --------------------------------------------------
+
 if (env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
 }
 
-// Security headers
+// --------------------------------------------------
+// CORS CONFIGURATION
+// --------------------------------------------------
+
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  env.CLIENT_URL,
+].filter(Boolean);
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow requests without an Origin header, such as
+    // server-to-server requests and local health checks.
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(
+      new Error(`CORS blocked for origin: ${origin}`)
+    );
+  },
+
+  credentials: true,
+
+  methods: [
+    "GET",
+    "POST",
+    "PUT",
+    "PATCH",
+    "DELETE",
+    "OPTIONS",
+  ],
+
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "Accept",
+  ],
+
+  optionsSuccessStatus: 204,
+};
+
+// CORS must execute before API routes and rate limiting.
+app.use(cors(corsOptions));
+
+// Explicitly handle browser preflight requests.
+app.options(/.*/, cors(corsOptions));
+
+// --------------------------------------------------
+// SECURITY HEADERS
+// --------------------------------------------------
+
 app.use(helmet());
 
-// CORS configuration
+// --------------------------------------------------
+// REQUEST BODY PARSING
+// --------------------------------------------------
+
+app.use(express.json({ limit: "1mb" }));
+
 app.use(
-  cors({
-    origin: env.CLIENT_URL,
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization",
-      "Accept",
-    ],
+  express.urlencoded({
+    extended: true,
+    limit: "1mb",
   })
 );
 
-// Request body parsing
-app.use(express.json({ limit: "1mb" }));
-app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+// --------------------------------------------------
+// COOKIE PARSER
+// --------------------------------------------------
 
-// Cookie parsing
 app.use(cookieParser());
 
-// General API rate limiting
+// --------------------------------------------------
+// GENERAL API RATE LIMITING
+// --------------------------------------------------
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 200,
   standardHeaders: "draft-8",
   legacyHeaders: false,
+
   message: {
     success: false,
     message: "Too many requests. Please try again later.",
@@ -58,23 +116,36 @@ const apiLimiter = rateLimit({
 
 app.use("/api", apiLimiter);
 
-// Health check
+// --------------------------------------------------
+// HEALTH CHECK
+// --------------------------------------------------
+
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
     message: "TenantOS API is running",
     environment: env.NODE_ENV,
+    database: "MongoDB",
     timestamp: new Date().toISOString(),
   });
 });
 
-// API version 1 routes
+// --------------------------------------------------
+// API VERSION 1 ROUTES
+// --------------------------------------------------
+
 app.use("/api/v1", apiRoutes);
 
-// Handle unknown routes
+// --------------------------------------------------
+// NOT FOUND HANDLER
+// --------------------------------------------------
+
 app.use(notFound);
 
-// Centralized error handling
+// --------------------------------------------------
+// CENTRALIZED ERROR HANDLER
+// --------------------------------------------------
+
 app.use(errorHandler);
 
 export default app;

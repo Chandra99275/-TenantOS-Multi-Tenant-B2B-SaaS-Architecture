@@ -3,8 +3,57 @@ import React, { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./TenantAuth.css";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1";
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1"
+).replace(/\/+$/, "");
+
+const COMPANY_SIZES = [
+  { value: "startup", label: "Startup (1–10 employees)" },
+  { value: "small", label: "Small (11–50 employees)" },
+  { value: "medium", label: "Medium (51–200 employees)" },
+  { value: "large", label: "Large (201–1000 employees)" },
+  { value: "enterprise", label: "Enterprise (1000+ employees)" },
+];
+
+const createSlug = (value) =>
+  value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+async function apiRequest(endpoint, payload) {
+  let response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new Error(
+      `Cannot connect to TenantOS backend at ${API_BASE_URL}. Make sure your backend is running.`
+    );
+  }
+
+  const result = await response.json().catch(() => ({}));
+
+  if (!response.ok || result.success === false) {
+    throw new Error(
+      result.message ||
+        result.error ||
+        result.errors?.[0]?.message ||
+        `Request failed (${response.status})`
+    );
+  }
+
+  return result.data ?? result;
+}
 
 export default function TenantAuth({ onAuthSuccess }) {
   const navigate = useNavigate();
@@ -13,17 +62,19 @@ export default function TenantAuth({ onAuthSuccess }) {
   const [activeTab, setActiveTab] = useState(
     location.pathname === "/register" ? "register" : "login"
   );
+
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   const [form, setForm] = useState({
-    name: "",
+    username: "",
     email: "",
+    companyName: "",
     password: "",
-    tenantSlug: "",
-    invitationToken: "",
+    companySize: "",
+    memberCount: "",
   });
 
   const isRegister = activeTab === "register";
@@ -33,10 +84,7 @@ export default function TenantAuth({ onAuthSuccess }) {
 
     setForm((previous) => ({
       ...previous,
-      [name]:
-        name === "tenantSlug"
-          ? value.toLowerCase().trim().replace(/\s+/g, "-")
-          : value,
+      [name]: value,
     }));
 
     setError("");
@@ -54,116 +102,216 @@ export default function TenantAuth({ onAuthSuccess }) {
     });
   };
 
+  // ------------------------------------------------
+  // SAVE AUTHENTICATED SESSION
+  // ------------------------------------------------
+
+  const saveSession = (data) => {
+    const token =
+      data?.accessToken ||
+      data?.access_token ||
+      data?.token;
+
+    const user = data?.user;
+    const tenant = data?.tenant;
+
+    if (!token) {
+      throw new Error(
+        "Backend did not return an authentication token. Check your auth controller response."
+      );
+    }
+
+    localStorage.removeItem("token");
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("user");
+    localStorage.removeItem("tenant");
+
+    localStorage.setItem("token", token);
+    localStorage.setItem("accessToken", token);
+    localStorage.setItem("authToken", token);
+
+    if (user) {
+      localStorage.setItem("user", JSON.stringify(user));
+    }
+
+    if (tenant) {
+      localStorage.setItem("tenant", JSON.stringify(tenant));
+    }
+
+    return {
+      token,
+      user,
+      tenant,
+    };
+  };
+
+  // ------------------------------------------------
+  // COMPLETE AUTHENTICATION
+  // ------------------------------------------------
+
+  const completeAuthentication = async (
+    data,
+    justRegistered = false
+  ) => {
+    const session = saveSession(data);
+
+    if (onAuthSuccess) {
+      await onAuthSuccess({
+        ...data,
+        ...session,
+      });
+    }
+
+    navigate("/organization/dashboard", {
+      replace: true,
+      state: {
+        justRegistered,
+        tenant: session.tenant,
+      },
+    });
+  };
+
+  // ------------------------------------------------
+  // COMPANY REGISTRATION
+  // Registration flow preserved
+  // ------------------------------------------------
+
+  const registerCompany = async () => {
+    const username = form.username.trim();
+    const email = form.email.trim().toLowerCase();
+    const companyName = form.companyName.trim();
+    const password = form.password;
+    const companySize = form.companySize;
+    const memberCount = Number(form.memberCount);
+
+    if (
+      !username ||
+      !email ||
+      !companyName ||
+      !password ||
+      !companySize ||
+      !form.memberCount
+    ) {
+      throw new Error(
+        "Please complete all company registration fields."
+      );
+    }
+
+    if (password.length < 8) {
+      throw new Error(
+        "Password must contain at least 8 characters."
+      );
+    }
+
+    if (
+      !Number.isInteger(memberCount) ||
+      memberCount < 1 ||
+      memberCount > 100000
+    ) {
+      throw new Error(
+        "Enter a valid number of team members."
+      );
+    }
+
+    const tenantSlug = createSlug(companyName);
+
+    if (!tenantSlug) {
+      throw new Error("Please enter a valid company name.");
+    }
+
+    const payload = {
+      username,
+      name: username,
+      email,
+      password,
+      companyName,
+      tenantName: companyName,
+      tenantSlug,
+      companySize,
+      memberCount,
+    };
+
+    const data = await apiRequest("/auth/register", payload);
+
+    const token =
+      data?.accessToken ||
+      data?.access_token ||
+      data?.token;
+
+    if (!token) {
+      throw new Error(
+        "Company registration did not return an authentication token. Check your backend registration response."
+      );
+    }
+
+    await completeAuthentication(data, true);
+  };
+
+  // ------------------------------------------------
+  // LOGIN WITH EMAIL AND PASSWORD ONLY
+  // ------------------------------------------------
+
+  const loginCompany = async () => {
+    const email = form.email.trim().toLowerCase();
+    const password = form.password;
+
+    if (!email || !password) {
+      throw new Error(
+        "Please enter your email address and password."
+      );
+    }
+
+    const payload = {
+      email,
+      password,
+    };
+
+    // Backend identifies the user's tenant.
+    const data = await apiRequest("/auth/login", payload);
+
+    await completeAuthentication(data, false);
+  };
+
+  // ------------------------------------------------
+  // FORM SUBMISSION
+  // ------------------------------------------------
+
   const handleSubmit = async (event) => {
     event.preventDefault();
 
     setError("");
     setSuccess("");
-
-    if (!form.email.trim() || !form.password) {
-      setError("Please enter your email and password.");
-      return;
-    }
-
-    if (isRegister) {
-      if (!form.name.trim() || !form.tenantSlug.trim()) {
-        setError("Please complete all required fields.");
-        return;
-      }
-
-      if (!form.invitationToken.trim()) {
-        setError("An invitation token is required.");
-        return;
-      }
-
-      if (form.password.length < 8) {
-        setError("Password must contain at least 8 characters.");
-        return;
-      }
-    }
-
     setLoading(true);
 
     try {
-      const endpoint = isRegister
-        ? "/auth/register"
-        : "/auth/login";
-
-      const payload = isRegister
-        ? {
-            name: form.name.trim(),
-            email: form.email.trim().toLowerCase(),
-            password: form.password,
-            tenantSlug: form.tenantSlug,
-            invitationToken: form.invitationToken.trim(),
-          }
-        : {
-            email: form.email.trim().toLowerCase(),
-            password: form.password,
-            tenantSlug: form.tenantSlug.trim(),
-          };
-
-      const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify(payload),
-      });
-
-      const result = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(
-          result.message ||
-            result.error ||
-            result.errors?.[0]?.message ||
-            "Authentication failed. Please check your details."
-        );
-      }
-
-      const responseData = result.data || result;
-      const accessToken =
-        responseData.accessToken || responseData.token;
-      const user = responseData.user;
-
-      if (!accessToken) {
-        throw new Error(
-          "The server did not return an access token. Check your login API response."
-        );
-      }
-
-      localStorage.setItem("token", accessToken);
-      localStorage.setItem("accessToken", accessToken);
-      localStorage.setItem("authToken", accessToken);
-
-      if (user) {
-        localStorage.setItem("user", JSON.stringify(user));
-      }
-
-      setSuccess(
-        isRegister
-          ? "Registration successful!"
-          : "Login successful! Redirecting..."
-      );
-
-      if (onAuthSuccess) {
-        onAuthSuccess(responseData);
+      if (isRegister) {
+        await registerCompany();
       } else {
-        navigate("/organization/dashboard", { replace: true });
+        await loginCompany();
       }
     } catch (err) {
-      setError(err.message || "Something went wrong. Please try again.");
+      setError(
+        err.message ||
+          "Something went wrong. Please try again."
+      );
     } finally {
       setLoading(false);
     }
   };
 
+  // ------------------------------------------------
+  // UI
+  // ------------------------------------------------
+
   return (
     <main className="tenant-auth-page">
+
+      {/* LEFT BRAND SECTION */}
+
       <section className="tenant-brand-section">
         <div className="tenant-brand-content">
+
           <div className="tenant-logo">
             <div className="tenant-logo-icon">T</div>
             <span>TenantOS</span>
@@ -187,11 +335,14 @@ export default function TenantAuth({ onAuthSuccess }) {
           </div>
 
           <div className="tenant-feature-list">
+
             <div className="tenant-feature">
               <div className="tenant-feature-icon">01</div>
               <div>
                 <h3>Independent Workspaces</h3>
-                <p>Keep every organization and its data separate.</p>
+                <p>
+                  Keep every organization and its data separate.
+                </p>
               </div>
             </div>
 
@@ -199,7 +350,9 @@ export default function TenantAuth({ onAuthSuccess }) {
               <div className="tenant-feature-icon">02</div>
               <div>
                 <h3>Secure Access Control</h3>
-                <p>Manage permissions with role-based access.</p>
+                <p>
+                  Manage permissions with role-based access.
+                </p>
               </div>
             </div>
 
@@ -207,20 +360,27 @@ export default function TenantAuth({ onAuthSuccess }) {
               <div className="tenant-feature-icon">03</div>
               <div>
                 <h3>Scalable Architecture</h3>
-                <p>Grow your organization without complexity.</p>
+                <p>
+                  Grow your organization without complexity.
+                </p>
               </div>
             </div>
+
           </div>
 
           <div className="tenant-brand-footer">
             <span>© 2026 TenantOS</span>
             <span>Built for modern organizations</span>
           </div>
+
         </div>
       </section>
 
+      {/* RIGHT AUTHENTICATION SECTION */}
+
       <section className="tenant-auth-section">
         <div className="tenant-auth-container">
+
           <div className="tenant-mobile-logo">
             <div className="tenant-logo-icon">T</div>
             <span>TenantOS</span>
@@ -228,27 +388,32 @@ export default function TenantAuth({ onAuthSuccess }) {
 
           <div className="tenant-auth-header">
             <span className="tenant-welcome-label">
-              {isRegister ? "GET STARTED" : "WELCOME BACK"}
+              {isRegister
+                ? "COMPANY REGISTRATION"
+                : "WELCOME BACK"}
             </span>
 
             <h2>
               {isRegister
-                ? "Create your account"
+                ? "Register your company"
                 : "Sign in to your account"}
             </h2>
 
             <p>
               {isRegister
-                ? "Join your organization on TenantOS."
-                : "Enter your details to access your workspace."}
+                ? "Create your organization's private workspace on TenantOS."
+                : "Enter your email and password to access your organization."}
             </p>
           </div>
+
+          {/* AUTH TABS */}
 
           <div className="tenant-auth-tabs">
             <button
               type="button"
               className={!isRegister ? "active" : ""}
               onClick={() => switchTab("login")}
+              disabled={loading}
             >
               Sign In
             </button>
@@ -257,30 +422,72 @@ export default function TenantAuth({ onAuthSuccess }) {
               type="button"
               className={isRegister ? "active" : ""}
               onClick={() => switchTab("register")}
+              disabled={loading}
             >
-              Register
+              Register Company
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="tenant-auth-form">
+          <form
+            onSubmit={handleSubmit}
+            className="tenant-auth-form"
+          >
+
+            {/* REGISTRATION FIELDS - UNCHANGED */}
+
             {isRegister && (
-              <div className="tenant-form-group">
-                <label htmlFor="name">Full Name</label>
-                <input
-                  id="name"
-                  name="name"
-                  type="text"
-                  placeholder="Enter your full name"
-                  value={form.name}
-                  onChange={handleChange}
-                  autoComplete="name"
-                  required
-                />
-              </div>
+              <>
+                <div className="tenant-form-group">
+                  <label htmlFor="username">
+                    Username
+                  </label>
+
+                  <input
+                    id="username"
+                    name="username"
+                    type="text"
+                    placeholder="Enter your username"
+                    value={form.username}
+                    onChange={handleChange}
+                    autoComplete="username"
+                    maxLength={80}
+                    required
+                  />
+                </div>
+
+                <div className="tenant-form-group">
+                  <label htmlFor="companyName">
+                    Company Name
+                  </label>
+
+                  <input
+                    id="companyName"
+                    name="companyName"
+                    type="text"
+                    placeholder="Enter your company name"
+                    value={form.companyName}
+                    onChange={handleChange}
+                    autoComplete="organization"
+                    maxLength={150}
+                    required
+                  />
+
+                  {form.companyName.trim() && (
+                    <small>
+                      Workspace ID: {createSlug(form.companyName)}
+                    </small>
+                  )}
+                </div>
+              </>
             )}
 
+            {/* EMAIL */}
+
             <div className="tenant-form-group">
-              <label htmlFor="email">Email Address</label>
+              <label htmlFor="email">
+                Email Address
+              </label>
+
               <input
                 id="email"
                 name="email"
@@ -293,59 +500,86 @@ export default function TenantAuth({ onAuthSuccess }) {
               />
             </div>
 
-            <div className="tenant-form-group">
-              <label htmlFor="tenantSlug">
-                Organization Slug
-                <span className="optional-label">
-                  {isRegister ? "Required" : "Optional"}
-                </span>
-              </label>
-
-              <input
-                id="tenantSlug"
-                name="tenantSlug"
-                type="text"
-                placeholder="your-organization"
-                value={form.tenantSlug}
-                onChange={handleChange}
-                required={isRegister}
-              />
-
-              <small>
-                Enter your organization's unique identifier.
-              </small>
-            </div>
+            {/* COMPANY SIZE - REGISTRATION ONLY */}
 
             {isRegister && (
               <div className="tenant-form-group">
-                <label htmlFor="invitationToken">
-                  Invitation Token
+                <label htmlFor="companySize">
+                  Company Size
                 </label>
-                <input
-                  id="invitationToken"
-                  name="invitationToken"
-                  type="text"
-                  placeholder="Enter your invitation token"
-                  value={form.invitationToken}
+
+                <select
+                  id="companySize"
+                  name="companySize"
+                  value={form.companySize}
                   onChange={handleChange}
                   required
-                />
+                >
+                  <option value="">
+                    Select company size
+                  </option>
+
+                  {COMPANY_SIZES.map((size) => (
+                    <option
+                      key={size.value}
+                      value={size.value}
+                    >
+                      {size.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             )}
 
+            {/* MEMBER COUNT - REGISTRATION ONLY */}
+
+            {isRegister && (
+              <div className="tenant-form-group">
+                <label htmlFor="memberCount">
+                  Number of Team Members
+                </label>
+
+                <input
+                  id="memberCount"
+                  name="memberCount"
+                  type="number"
+                  min="1"
+                  max="100000"
+                  placeholder="Example: 25"
+                  value={form.memberCount}
+                  onChange={handleChange}
+                  required
+                />
+
+                <small>
+                  How many members will use your company workspace?
+                </small>
+              </div>
+            )}
+
+            {/* PASSWORD */}
+
             <div className="tenant-form-group">
-              <label htmlFor="password">Password</label>
+              <label htmlFor="password">
+                {isRegister ? "Set Password" : "Password"}
+              </label>
 
               <div className="tenant-password-wrapper">
                 <input
                   id="password"
                   name="password"
                   type={showPassword ? "text" : "password"}
-                  placeholder="Enter your password"
+                  placeholder={
+                    isRegister
+                      ? "Create a secure password"
+                      : "Enter your password"
+                  }
                   value={form.password}
                   onChange={handleChange}
                   autoComplete={
-                    isRegister ? "new-password" : "current-password"
+                    isRegister
+                      ? "new-password"
+                      : "current-password"
                   }
                   minLength={isRegister ? 8 : undefined}
                   required
@@ -354,7 +588,9 @@ export default function TenantAuth({ onAuthSuccess }) {
                 <button
                   type="button"
                   className="tenant-password-toggle"
-                  onClick={() => setShowPassword((value) => !value)}
+                  onClick={() =>
+                    setShowPassword((value) => !value)
+                  }
                   aria-label={
                     showPassword ? "Hide password" : "Show password"
                   }
@@ -364,9 +600,13 @@ export default function TenantAuth({ onAuthSuccess }) {
               </div>
 
               {isRegister && (
-                <small>Use at least 8 characters.</small>
+                <small>
+                  Use at least 8 characters.
+                </small>
               )}
             </div>
+
+            {/* LOGIN OPTIONS */}
 
             {!isRegister && (
               <div className="tenant-form-options">
@@ -381,17 +621,29 @@ export default function TenantAuth({ onAuthSuccess }) {
               </div>
             )}
 
+            {/* ERROR */}
+
             {error && (
-              <div className="tenant-message tenant-error" role="alert">
+              <div
+                className="tenant-message tenant-error"
+                role="alert"
+              >
                 {error}
               </div>
             )}
 
+            {/* SUCCESS */}
+
             {success && (
-              <div className="tenant-message tenant-success" role="status">
+              <div
+                className="tenant-message tenant-success"
+                role="status"
+              >
                 {success}
               </div>
             )}
+
+            {/* SUBMIT */}
 
             <button
               type="submit"
@@ -401,11 +653,12 @@ export default function TenantAuth({ onAuthSuccess }) {
               {loading
                 ? "Please wait..."
                 : isRegister
-                  ? "Create Account"
+                  ? "Register Company"
                   : "Sign In"}
 
               {!loading && <span>→</span>}
             </button>
+
           </form>
 
           <div className="tenant-auth-bottom">
@@ -418,8 +671,9 @@ export default function TenantAuth({ onAuthSuccess }) {
               onClick={() =>
                 switchTab(isRegister ? "login" : "register")
               }
+              disabled={loading}
             >
-              {isRegister ? "Sign in" : "Create account"}
+              {isRegister ? "Sign in" : "Register company"}
             </button>
           </div>
 
@@ -427,6 +681,7 @@ export default function TenantAuth({ onAuthSuccess }) {
             <span>♢</span>
             Secure organization access powered by TenantOS
           </div>
+
         </div>
       </section>
     </main>

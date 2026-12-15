@@ -1,9 +1,17 @@
 
-import mongoose from "../config/db.js";
+import mongoose from "mongoose";
 
-// MongoDB models.
-// These use the existing collection names from your PostgreSQL design.
+import User from "../models/user.model.js";
+
+// ============================================
+// MONGODB RBAC MODELS
+// ============================================
+
 const createCollectionModel = (modelName, collectionName) => {
+  if (mongoose.models[modelName]) {
+    return mongoose.models[modelName];
+  }
+
   const schema = new mongoose.Schema(
     {},
     {
@@ -13,43 +21,83 @@ const createCollectionModel = (modelName, collectionName) => {
     }
   );
 
-  return mongoose.models[modelName] ||
-    mongoose.model(modelName, schema);
+  return mongoose.model(modelName, schema);
 };
 
-const UserRole = createCollectionModel("UserRole", "user_roles");
-const Role = createCollectionModel("Role", "roles");
+const UserRole = createCollectionModel(
+  "UserRole",
+  "user_roles"
+);
+
+const Role = createCollectionModel(
+  "Role",
+  "roles"
+);
+
 const RolePermission = createCollectionModel(
   "RolePermission",
   "role_permissions"
 );
+
 const Permission = createCollectionModel(
   "Permission",
   "permissions"
 );
 
-// Normalize role names.
+// ============================================
+// ROLE NORMALIZATION
+// ============================================
+
 const normalizeRole = (role) =>
   String(role || "")
     .trim()
     .toLowerCase()
-    .replace(/-/g, "_");
+    .replace(/[\s-]+/g, "_");
 
-// Convert an ID into possible MongoDB ID formats.
+// ============================================
+// GET AUTHENTICATED USER ID
+// ============================================
+
+const getUserId = (req) =>
+  req.user?.userId ||
+  req.user?.id ||
+  req.user?._id ||
+  null;
+
+// ============================================
+// GET AUTHENTICATED TENANT ID
+// ============================================
+
+const getTenantId = (req) =>
+  req.user?.tenantId ||
+  req.user?.tenant_id ||
+  null;
+
+// ============================================
+// ID CANDIDATES
+// ============================================
+
 const getIdCandidates = (id) => {
-  if (!id) return [];
+  if (id === undefined || id === null || id === "") {
+    return [];
+  }
 
   const value = String(id);
   const candidates = [value];
 
   if (mongoose.isValidObjectId(value)) {
-    candidates.push(new mongoose.Types.ObjectId(value));
+    candidates.push(
+      new mongoose.Types.ObjectId(value)
+    );
   }
 
   return candidates;
 };
 
-// Extract unique IDs from MongoDB documents.
+// ============================================
+// EXTRACT UNIQUE DOCUMENT IDS
+// ============================================
+
 const getUniqueIds = (documents, field) => {
   const ids = new Map();
 
@@ -64,32 +112,74 @@ const getUniqueIds = (documents, field) => {
   return [...ids.values()];
 };
 
-// Load user roles from MongoDB.
+// ============================================
+// LOAD USER ROLES
+// ============================================
+
 export const loadUserRoles = async (req, res, next) => {
   try {
-    if (!req.user?.id || !req.user?.tenantId) {
+    const userId = getUserId(req);
+    const tenantId = getTenantId(req);
+
+    if (!userId || !tenantId) {
       return res.status(401).json({
         success: false,
         message: "Authentication required.",
       });
     }
 
-    const userIds = getIdCandidates(req.user.id);
-    const tenantIds = getIdCandidates(req.user.tenantId);
+    // Always confirm that the user belongs to the
+    // tenant encoded in the authenticated JWT.
+    const user = await User.findOne({
+      _id: userId,
+      tenant_id: String(tenantId),
+      status: "ACTIVE",
+    })
+      .select("role tenant_id")
+      .lean();
 
-    const userRoleAssignments = await UserRole.find({
+    if (!user) {
+      return res.status(403).json({
+        success: false,
+        message: "User does not belong to this company.",
+      });
+    }
+
+    // The company registration controller assigns
+    // organization_admin directly to the first user.
+    const directRole = normalizeRole(user.role);
+
+    if (directRole) {
+      req.user.roles = [directRole];
+      req.user.primaryRole = directRole;
+
+      return next();
+    }
+
+    // Support existing database-backed role assignments.
+    const userIds = getIdCandidates(userId);
+    const tenantIds = getIdCandidates(tenantId);
+
+    const assignments = await UserRole.find({
       user_id: { $in: userIds },
       tenant_id: { $in: tenantIds },
     }).lean();
 
-    if (!userRoleAssignments.length) {
+    if (!assignments.length) {
       req.user.roles = [];
       req.user.primaryRole = null;
+
       return next();
     }
 
-    const roleIds = getUniqueIds(userRoleAssignments, "role_id");
-    const roleIdCandidates = roleIds.flatMap(getIdCandidates);
+    const roleIds = getUniqueIds(
+      assignments,
+      "role_id"
+    );
+
+    const roleIdCandidates = roleIds.flatMap(
+      getIdCandidates
+    );
 
     const roles = await Role.find({
       _id: { $in: roleIdCandidates },
@@ -97,11 +187,16 @@ export const loadUserRoles = async (req, res, next) => {
       .select("name")
       .lean();
 
-    req.user.roles = roles
-      .map((role) => normalizeRole(role.name))
-      .filter(Boolean);
+    const normalizedRoles = [
+      ...new Set(
+        roles
+          .map((role) => normalizeRole(role.name))
+          .filter(Boolean)
+      ),
+    ];
 
-    req.user.primaryRole = req.user.roles[0] || null;
+    req.user.roles = normalizedRoles;
+    req.user.primaryRole = normalizedRoles[0] || null;
 
     return next();
   } catch (error) {
@@ -109,9 +204,14 @@ export const loadUserRoles = async (req, res, next) => {
   }
 };
 
-// Check whether the user has at least one allowed role.
+// ============================================
+// AUTHORIZE ROLES
+// ============================================
+
 export const authorizeRoles = (...allowedRoles) => {
-  const normalizedAllowedRoles = allowedRoles.map(normalizeRole);
+  const normalizedAllowedRoles = allowedRoles.map(
+    normalizeRole
+  );
 
   return (req, res, next) => {
     if (!req.user) {
@@ -121,7 +221,17 @@ export const authorizeRoles = (...allowedRoles) => {
       });
     }
 
-    const userRoles = (req.user.roles || []).map(normalizeRole);
+    const directRole = normalizeRole(req.user.role);
+
+    const userRoles = [
+      ...new Set([
+        ...(req.user.roles || []).map(normalizeRole),
+        ...(directRole ? [directRole] : []),
+        ...(req.user.primaryRole
+          ? [normalizeRole(req.user.primaryRole)]
+          : []),
+      ]),
+    ];
 
     const hasPermission = userRoles.some((role) =>
       normalizedAllowedRoles.includes(role)
@@ -138,11 +248,19 @@ export const authorizeRoles = (...allowedRoles) => {
   };
 };
 
-// Check permissions from MongoDB.
-export const authorizePermissions = (...requiredPermissions) => {
+// ============================================
+// AUTHORIZE PERMISSIONS
+// ============================================
+
+export const authorizePermissions = (
+  ...requiredPermissions
+) => {
   return async (req, res, next) => {
     try {
-      if (!req.user?.id || !req.user?.tenantId) {
+      const userId = getUserId(req);
+      const tenantId = getTenantId(req);
+
+      if (!userId || !tenantId) {
         return res.status(401).json({
           success: false,
           message: "Authentication required.",
@@ -156,38 +274,86 @@ export const authorizePermissions = (...requiredPermissions) => {
         });
       }
 
-      const userIds = getIdCandidates(req.user.id);
-      const tenantIds = getIdCandidates(req.user.tenantId);
+      // Verify authenticated user and tenant membership.
+      const user = await User.findOne({
+        _id: userId,
+        tenant_id: String(tenantId),
+        status: "ACTIVE",
+      })
+        .select("role")
+        .lean();
 
-      // Find the user's role assignments for this tenant.
-      const userRoleAssignments = await UserRole.find({
+      if (!user) {
+        return res.status(403).json({
+          success: false,
+          message: "Company access denied.",
+        });
+      }
+
+      const userRole = normalizeRole(user.role);
+
+      // Organization administrator receives full
+      // organization-level access.
+      //
+      // Platform administrator is deliberately NOT
+      // included here. Platform authorization is separate.
+      if (userRole === "organization_admin") {
+        return next();
+      }
+
+      // Find role assignments belonging to this tenant.
+      const userIds = getIdCandidates(userId);
+      const tenantIds = getIdCandidates(tenantId);
+
+      const assignments = await UserRole.find({
         user_id: { $in: userIds },
         tenant_id: { $in: tenantIds },
       }).lean();
 
-      if (!userRoleAssignments.length) {
-        return res.status(403).json({
-          success: false,
-          message: "Insufficient permissions.",
-          requiredPermissions,
+      const roleIds = getUniqueIds(
+        assignments,
+        "role_id"
+      );
+
+      const roleIdCandidates = roleIds.flatMap(
+        getIdCandidates
+      );
+
+      // Direct user roles are supported as well.
+      const roleNames = new Set(
+        userRole ? [userRole] : []
+      );
+
+      if (roleIdCandidates.length) {
+        const roles = await Role.find({
+          _id: { $in: roleIdCandidates },
+        })
+          .select("name")
+          .lean();
+
+        roles.forEach((role) => {
+          const normalized = normalizeRole(role.name);
+
+          if (normalized) {
+            roleNames.add(normalized);
+          }
         });
       }
 
-      const roleIds = getUniqueIds(userRoleAssignments, "role_id");
-      const roleIdCandidates = roleIds.flatMap(getIdCandidates);
-
-      // Find permissions assigned to those roles.
-      const rolePermissionAssignments = await RolePermission.find({
-        role_id: { $in: roleIdCandidates },
-      }).lean();
-
-      if (!rolePermissionAssignments.length) {
+      if (!roleNames.size) {
         return res.status(403).json({
           success: false,
-          message: "Insufficient permissions.",
-          requiredPermissions,
+          message: "No roles assigned to this user.",
         });
       }
+
+      // Load permission assignments.
+      const rolePermissionAssignments =
+        roleIdCandidates.length
+          ? await RolePermission.find({
+              role_id: { $in: roleIdCandidates },
+            }).lean()
+          : [];
 
       const permissionIds = getUniqueIds(
         rolePermissionAssignments,
@@ -197,18 +363,23 @@ export const authorizePermissions = (...requiredPermissions) => {
       const permissionIdCandidates =
         permissionIds.flatMap(getIdCandidates);
 
-      const permissions = await Permission.find({
-        _id: { $in: permissionIdCandidates },
-      })
-        .select("name")
-        .lean();
+      const permissions = permissionIdCandidates.length
+        ? await Permission.find({
+            _id: { $in: permissionIdCandidates },
+          })
+            .select("name")
+            .lean()
+        : [];
 
       const userPermissions = new Set(
-        permissions.map((permission) => permission.name)
+        permissions.map((permission) =>
+          String(permission.name)
+        )
       );
 
       const hasAllPermissions = requiredPermissions.every(
-        (permission) => userPermissions.has(permission)
+        (permission) =>
+          userPermissions.has(permission)
       );
 
       if (!hasAllPermissions) {
@@ -226,13 +397,22 @@ export const authorizePermissions = (...requiredPermissions) => {
   };
 };
 
-// Check whether the authenticated user is a platform administrator.
-export const authorizePlatformAdmin = (...allowedRoles) => {
+// ============================================
+// PLATFORM ADMIN AUTHORIZATION
+// ============================================
+
+export const authorizePlatformAdmin = (
+  ...allowedRoles
+) => {
   const platformRoles = allowedRoles.length
     ? allowedRoles
     : ["platform_admin"];
 
   return authorizeRoles(...platformRoles);
 };
+
+// ============================================
+// DEFAULT EXPORT
+// ============================================
 
 export default authorizeRoles;
