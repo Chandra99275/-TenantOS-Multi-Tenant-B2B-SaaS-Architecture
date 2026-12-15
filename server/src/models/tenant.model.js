@@ -39,11 +39,7 @@ const tenantSchema = new mongoose.Schema(
   }
 );
 
-tenantSchema.index(
-  { slug: 1 },
-  { unique: true }
-);
-
+// Create Tenant model only once.
 const Tenant =
   mongoose.models.Tenant ||
   mongoose.model("Tenant", tenantSchema);
