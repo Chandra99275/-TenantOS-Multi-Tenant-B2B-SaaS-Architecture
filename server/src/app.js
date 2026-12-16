@@ -3,10 +3,9 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 
 import env from "./config/env.js";
-
 import apiRoutes from "./routes/index.js";
 
 import {
@@ -36,8 +35,7 @@ const allowedOrigins = [
 
 const corsOptions = {
   origin: (origin, callback) => {
-    // Allow requests without an Origin header, such as
-    // server-to-server requests and local health checks.
+    // Allow requests without an Origin header.
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
@@ -67,10 +65,10 @@ const corsOptions = {
   optionsSuccessStatus: 204,
 };
 
-// CORS must execute before API routes and rate limiting.
+// CORS must run before routes and rate limiting.
 app.use(cors(corsOptions));
 
-// Explicitly handle browser preflight requests.
+// Handle browser preflight requests.
 app.options(/.*/, cors(corsOptions));
 
 // --------------------------------------------------
@@ -83,7 +81,11 @@ app.use(helmet());
 // REQUEST BODY PARSING
 // --------------------------------------------------
 
-app.use(express.json({ limit: "1mb" }));
+app.use(
+  express.json({
+    limit: "1mb",
+  })
+);
 
 app.use(
   express.urlencoded({
@@ -104,16 +106,26 @@ app.use(cookieParser());
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
+
   limit: 200,
+
   standardHeaders: "draft-8",
+
   legacyHeaders: false,
 
   message: {
     success: false,
     message: "Too many requests. Please try again later.",
   },
+
+  handler: (req, res, next, options) => {
+    return res.status(options.statusCode).json(
+      options.message
+    );
+  },
 });
 
+// Apply rate limiting to API endpoints.
 app.use("/api", apiLimiter);
 
 // --------------------------------------------------
@@ -121,7 +133,7 @@ app.use("/api", apiLimiter);
 // --------------------------------------------------
 
 app.get("/api/health", (req, res) => {
-  res.status(200).json({
+  return res.status(200).json({
     success: true,
     message: "TenantOS API is running",
     environment: env.NODE_ENV,
@@ -147,5 +159,9 @@ app.use(notFound);
 // --------------------------------------------------
 
 app.use(errorHandler);
+
+// --------------------------------------------------
+// EXPORT APPLICATION
+// --------------------------------------------------
 
 export default app;
