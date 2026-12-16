@@ -1,13 +1,14 @@
 
-import mongoose from "../config/db.js";
 import Tenant from "../models/tenant.model.js";
 
 // ============================================
-// RESOLVE TENANT FROM AUTHENTICATED USER
+// RESOLVE AUTHENTICATED TENANT
 // ============================================
+
 export const resolveTenant = async (req, res, next) => {
   try {
-    const tenantId = req.user?.tenantId || req.user?.tenant_id;
+    const tenantId =
+      req.user?.tenantId || req.user?.tenant_id;
 
     if (!tenantId) {
       return res.status(401).json({
@@ -16,15 +17,18 @@ export const resolveTenant = async (req, res, next) => {
       });
     }
 
-    // Validate MongoDB ObjectId before querying.
-    if (!mongoose.isValidObjectId(tenantId)) {
+    const normalizedTenantId = String(tenantId).trim();
+
+    // Strict MongoDB ObjectId validation (24 hexadecimal characters).
+    // This avoids depending on mongoose.isValidObjectId().
+    if (!/^[a-fA-F0-9]{24}$/.test(normalizedTenantId)) {
       return res.status(404).json({
         success: false,
-        message: "Tenant not found.",
+        message: "Invalid tenant ID.",
       });
     }
 
-    const tenant = await Tenant.findById(tenantId)
+    const tenant = await Tenant.findById(normalizedTenantId)
       .select("name slug status")
       .lean();
 
@@ -42,12 +46,13 @@ export const resolveTenant = async (req, res, next) => {
       });
     }
 
-    // Attach tenant context to the request.
     req.tenant = {
       id: String(tenant._id),
       name: tenant.name,
       slug: tenant.slug,
     };
+
+    req.tenantId = String(tenant._id);
 
     return next();
   } catch (error) {
@@ -56,13 +61,16 @@ export const resolveTenant = async (req, res, next) => {
 };
 
 // ============================================
-// VERIFY REQUESTED TENANT ACCESS
+// VERIFY TENANT ACCESS
 // ============================================
+
 export const verifyTenantAccess = (req, res, next) => {
   const requestedTenantId =
-    req.params.tenantId ||
+    req.params?.tenantId ||
     req.body?.tenantId ||
-    req.query?.tenantId;
+    req.body?.tenant_id ||
+    req.query?.tenantId ||
+    req.query?.tenant_id;
 
   if (!requestedTenantId) {
     return next();
@@ -85,8 +93,9 @@ export const verifyTenantAccess = (req, res, next) => {
 };
 
 // ============================================
-// ATTACH TENANT CONTEXT TO REQUEST
+// ATTACH TENANT CONTEXT
 // ============================================
+
 export const attachTenantContext = (req, res, next) => {
   if (!req.tenant?.id) {
     return res.status(403).json({
@@ -100,7 +109,4 @@ export const attachTenantContext = (req, res, next) => {
   return next();
 };
 
-// ============================================
-// DEFAULT EXPORT
-// ============================================
 export default resolveTenant;

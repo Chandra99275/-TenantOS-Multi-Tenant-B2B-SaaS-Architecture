@@ -1,5 +1,5 @@
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import "./OrganizationDashboard.css";
 
 const API_BASE =
@@ -20,42 +20,102 @@ const getToken = () =>
   localStorage.getItem("accessToken") ||
   localStorage.getItem("authToken");
 
-const getStoredUser = () => {
+const readStorage = (...keys) => {
+  for (const key of keys) {
+    try {
+      const value = localStorage.getItem(key);
+      if (value) return JSON.parse(value);
+    } catch {
+      // Ignore invalid stored JSON.
+    }
+  }
+  return {};
+};
+
+const getStoredUser = () =>
+  readStorage("user", "currentUser");
+
+const getStoredTenant = () =>
+  readStorage("tenant", "currentTenant");
+
+const getStoredOrganization = () =>
+  readStorage("organization", "currentOrganization");
+
+const getTenantId = (user, tenant) =>
+  tenant?._id ||
+  tenant?.id ||
+  tenant?.tenant_id ||
+  user?.tenant_id ||
+  user?.tenantId ||
+  "default";
+
+const getCacheKey = (user, tenant) => {
+  const identity = user?.email || user?._id || user?.id || "user";
+  return `tenantos_dashboard_${getTenantId(user, tenant)}_${identity}`;
+};
+
+const getInitialDashboardData = (user, tenant) => {
   try {
-    return JSON.parse(
-      localStorage.getItem("user") ||
-      localStorage.getItem("currentUser") ||
-      "{}"
+    const cached = JSON.parse(
+      localStorage.getItem(getCacheKey(user, tenant)) || "{}"
     );
+
+    return {
+      organization: {
+        ...getStoredOrganization(),
+        ...(cached.organization || {}),
+      },
+      members: Array.isArray(cached.members) ? cached.members : [],
+      activities: Array.isArray(cached.activities)
+        ? cached.activities
+        : [],
+      tenant: {
+        ...tenant,
+        ...(cached.tenant || {}),
+      },
+    };
   } catch {
-    return {};
+    return {
+      organization: getStoredOrganization(),
+      members: [],
+      activities: [],
+      tenant,
+    };
   }
 };
 
+const extractData = (response) =>
+  response?.data?.data ?? response?.data ?? response;
+
 const extractList = (response) => {
-  const data = response?.data ?? response;
+  let data = extractData(response);
+
   if (Array.isArray(data)) return data;
 
   if (Array.isArray(data?.users)) return data.users;
+  if (Array.isArray(data?.members)) return data.members;
   if (Array.isArray(data?.organizations)) return data.organizations;
   if (Array.isArray(data?.items)) return data.items;
   if (Array.isArray(data?.logs)) return data.logs;
+  if (Array.isArray(data?.activities)) return data.activities;
 
   return [];
 };
 
 const extractObject = (response) => {
-  const data = response?.data ?? response;
+  let data = extractData(response);
 
   if (Array.isArray(data)) return data[0] || {};
+
   if (data?.organization) return data.organization;
   if (data?.tenant) return data.tenant;
+  if (data?.user) return data.user;
 
   return data || {};
 };
 
 const initials = (name = "") =>
-  name
+  String(name)
     .split(" ")
     .filter(Boolean)
     .slice(0, 2)
@@ -63,117 +123,258 @@ const initials = (name = "") =>
     .join("")
     .toUpperCase() || "U";
 
+const getOrganizationName = (organization, tenant, user) =>
+  organization?.name ||
+  organization?.companyName ||
+  organization?.company_name ||
+  tenant?.name ||
+  tenant?.companyName ||
+  tenant?.company_name ||
+  user?.organization_name ||
+  user?.organizationName ||
+  user?.companyName ||
+  user?.company_name ||
+  user?.tenant?.name ||
+  user?.organization?.name ||
+  "Your Organization";
+
+const getDisplayRole = (user) =>
+  user?.role ||
+  user?.primaryRole ||
+  user?.primary_role ||
+  "Organization Admin";
+
 function OrganizationDashboard() {
+  const [user] = useState(getStoredUser);
+  const [storedTenant] = useState(getStoredTenant);
   const [activePage, setActivePage] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  const [offline, setOffline] = useState(false);
 
-  const [user] = useState(getStoredUser);
-
-  const [organization, setOrganization] = useState(
-    user.organization || {}
+  // Load cached data immediately. The dashboard does not wait for the API.
+  const [initialData] = useState(() =>
+    getInitialDashboardData(user, storedTenant)
   );
 
-  const [members, setMembers] = useState([]);
-  const [activities, setActivities] = useState([]);
-  const [tenant, setTenant] = useState({});
-
-  const [refreshing, setRefreshing] = useState(false);
+  const [organization, setOrganization] = useState(
+    initialData.organization
+  );
+  const [tenant, setTenant] = useState(initialData.tenant);
+  const [members, setMembers] = useState(initialData.members);
+  const [activities, setActivities] = useState(initialData.activities);
 
   const userName =
     user.first_name ||
     user.firstName ||
+    user.username ||
     user.name ||
     user.email?.split("@")[0] ||
     "Administrator";
 
-  const organizationName =
-    organization.name ||
-    tenant.name ||
-    user.organization_name ||
-    user.organizationName ||
-    "Your Organization";
+  const organizationName = getOrganizationName(
+    organization,
+    tenant,
+    user
+  );
+
+  const persistDashboard = useCallback(
+    (nextData) => {
+      try {
+        localStorage.setItem(
+          getCacheKey(user, storedTenant),
+          JSON.stringify(nextData)
+        );
+
+        // Keep the latest organization and tenant information available
+        // for the next dashboard visit.
+        if (nextData.tenant && Object.keys(nextData.tenant).length) {
+          localStorage.setItem(
+            "tenant",
+            JSON.stringify(nextData.tenant)
+          );
+        }
+
+        if (
+          nextData.organization &&
+          Object.keys(nextData.organization).length
+        ) {
+          localStorage.setItem(
+            "organization",
+            JSON.stringify(nextData.organization)
+          );
+        }
+      } catch (storageError) {
+        console.warn("Dashboard cache could not be saved:", storageError);
+      }
+    },
+    [user, storedTenant]
+  );
 
   const apiRequest = async (endpoint) => {
     const token = getToken();
+    const controller = new AbortController();
 
-    const response = await fetch(`${API_BASE}${endpoint}`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    });
+    // Avoid leaving the dashboard waiting indefinitely for a stopped API.
+    const timeout = setTimeout(() => controller.abort(), 5000);
 
-    if (response.status === 401) {
-      throw new Error("Your session has expired. Please log in again.");
-    }
-
-    const result = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      throw new Error(
-        result.message || `Unable to load ${endpoint}`
+    try {
+      const response = await fetch(
+        `${API_BASE.replace(/\/$/, "")}${endpoint}`,
+        {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          signal: controller.signal,
+        }
       );
-    }
 
-    return result;
+      const result = await response.json().catch(() => ({}));
+
+      if (response.status === 401) {
+        throw new Error("Your session has expired. Please log in again.");
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || `Unable to load ${endpoint}`
+        );
+      }
+
+      return result;
+    } finally {
+      clearTimeout(timeout);
+    }
   };
 
-  const loadDashboard = async () => {
+  const loadDashboard = useCallback(async () => {
+    if (!getToken()) {
+      window.location.href = "/login";
+      return;
+    }
+
     setRefreshing(true);
     setError("");
 
     try {
-      const [organizationResult, membersResult, tenantResult, activityResult] =
-        await Promise.allSettled([
-          apiRequest("/organizations"),
-          apiRequest("/users"),
-          apiRequest("/tenants/me"),
-          apiRequest("/audit-logs"),
-        ]);
+      const results = await Promise.allSettled([
+        apiRequest("/organizations"),
+        apiRequest("/users"),
+        apiRequest("/tenants/me"),
+        apiRequest("/audit-logs"),
+      ]);
 
-      if (organizationResult.status === "fulfilled") {
-        const result = extractObject(organizationResult.value);
-        setOrganization((previous) => ({
-          ...previous,
-          ...result,
-        }));
+      let nextOrganization = { ...organization };
+      let nextMembers = [...members];
+      let nextTenant = { ...tenant };
+      let nextActivities = [...activities];
+
+      let successfulRequests = 0;
+      let authenticationError = "";
+
+      if (results[0].status === "fulfilled") {
+        const result = extractObject(results[0].value);
+
+        if (result && Object.keys(result).length) {
+          nextOrganization = {
+            ...nextOrganization,
+            ...result,
+          };
+        }
+
+        successfulRequests++;
+      } else if (
+        results[0].reason?.message?.includes("session has expired")
+      ) {
+        authenticationError = results[0].reason.message;
       }
 
-      if (membersResult.status === "fulfilled") {
-        setMembers(extractList(membersResult.value));
+      if (results[1].status === "fulfilled") {
+        nextMembers = extractList(results[1].value);
+        successfulRequests++;
+      } else if (
+        results[1].reason?.message?.includes("session has expired")
+      ) {
+        authenticationError = results[1].reason.message;
       }
 
-      if (tenantResult.status === "fulfilled") {
-        setTenant(extractObject(tenantResult.value));
+      if (results[2].status === "fulfilled") {
+        const result = extractObject(results[2].value);
+
+        if (result && Object.keys(result).length) {
+          nextTenant = {
+            ...nextTenant,
+            ...result,
+          };
+        }
+
+        successfulRequests++;
+      } else if (
+        results[2].reason?.message?.includes("session has expired")
+      ) {
+        authenticationError = results[2].reason.message;
       }
 
-      if (activityResult.status === "fulfilled") {
-        setActivities(extractList(activityResult.value));
+      if (results[3].status === "fulfilled") {
+        nextActivities = extractList(results[3].value);
+        successfulRequests++;
+      } else if (
+        results[3].reason?.message?.includes("session has expired")
+      ) {
+        authenticationError = results[3].reason.message;
       }
 
-      const failures = [
-        organizationResult,
-        membersResult,
-        tenantResult,
-        activityResult,
-      ].filter((item) => item.status === "rejected");
+      if (authenticationError) {
+        setError(authenticationError);
+      }
 
-      if (failures.length === 4) {
+      setOrganization(nextOrganization);
+      setMembers(nextMembers);
+      setTenant(nextTenant);
+      setActivities(nextActivities);
+
+      persistDashboard({
+        organization: nextOrganization,
+        members: nextMembers,
+        tenant: nextTenant,
+        activities: nextActivities,
+      });
+
+      if (successfulRequests === 0) {
+        setOffline(true);
         setError(
-          "Unable to load dashboard data. Check your backend API and authentication."
+          "Backend is currently unavailable. Showing your saved organization information."
         );
+      } else {
+        setOffline(false);
+
+        if (successfulRequests < 4) {
+          setError(
+            "Some dashboard information could not be refreshed. Available saved information is still displayed."
+          );
+        }
       }
     } catch (err) {
-      setError(err.message || "Something went wrong.");
+      console.error("Dashboard loading error:", err);
+      setOffline(true);
+      setError(
+        "Backend is currently unavailable. Showing your saved organization information."
+      );
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [
+    organization,
+    members,
+    tenant,
+    activities,
+    persistDashboard,
+  ]);
 
   useEffect(() => {
     if (!getToken()) {
@@ -204,12 +405,12 @@ function OrganizationDashboard() {
   );
 
   const filteredMembers = useMemo(() => {
-    const query = search.toLowerCase();
+    const query = search.toLowerCase().trim();
 
     return members.filter((member) => {
       const name = `${member.first_name || ""} ${
         member.last_name || ""
-      }`.toLowerCase();
+      } ${member.username || member.name || ""}`.toLowerCase();
 
       return (
         name.includes(query) ||
@@ -220,9 +421,17 @@ function OrganizationDashboard() {
   }, [members, search]);
 
   const logout = () => {
-    ["token", "accessToken", "authToken", "user", "currentUser"].forEach(
-      (key) => localStorage.removeItem(key)
-    );
+    [
+      "token",
+      "accessToken",
+      "authToken",
+      "user",
+      "currentUser",
+      "tenant",
+      "currentTenant",
+      "organization",
+      "currentOrganization",
+    ].forEach((key) => localStorage.removeItem(key));
 
     window.location.href = "/login";
   };
@@ -253,7 +462,11 @@ function OrganizationDashboard() {
         </button>
       </div>
 
-      {error && <div className="org-error">{error}</div>}
+      {error && (
+        <div className="org-error">
+          {error}
+        </div>
+      )}
 
       <div className="org-stat-grid">
         <StatCard
@@ -336,7 +549,9 @@ function OrganizationDashboard() {
               <h2>Organization Profile</h2>
               <p>Your workspace information</p>
             </div>
-            <span className="org-status">● Active</span>
+            <span className="org-status">
+              ● {organization.status || tenant.status || "Active"}
+            </span>
           </div>
 
           <div className="org-company-avatar">
@@ -344,8 +559,13 @@ function OrganizationDashboard() {
           </div>
 
           <h3>{organizationName}</h3>
+
           <p className="org-company-email">
-            {organization.contact_email || user.email || "No email available"}
+            {organization.contact_email ||
+              organization.email ||
+              tenant.email ||
+              user.email ||
+              "No email available"}
           </p>
 
           <div className="org-profile-details">
@@ -355,7 +575,12 @@ function OrganizationDashboard() {
             </div>
             <div>
               <span>Company Size</span>
-              <strong>{organization.company_size || "Not specified"}</strong>
+              <strong>
+                {organization.company_size ||
+                  tenant.company_size ||
+                  tenant.companySize ||
+                  "Not specified"}
+              </strong>
             </div>
             <div>
               <span>Website</span>
@@ -441,15 +666,31 @@ function OrganizationDashboard() {
 
       <div className="org-info-grid">
         {[
-          ["Organization Name", organization.name],
+          ["Organization Name", organizationName],
           ["Industry", organization.industry],
-          ["Company Size", organization.company_size],
+          [
+            "Company Size",
+            organization.company_size ||
+              tenant.company_size ||
+              tenant.companySize,
+          ],
           ["Website", organization.website],
-          ["Contact Email", organization.contact_email],
+          [
+            "Contact Email",
+            organization.contact_email || user.email,
+          ],
           ["Phone", organization.phone],
           ["Address", organization.address],
-          ["Status", organization.status],
-          ["Tenant ID", organization.tenant_id || tenant.id],
+          ["Status", organization.status || tenant.status],
+          [
+            "Tenant ID",
+            tenant._id ||
+              tenant.id ||
+              tenant.tenant_id ||
+              user.tenant_id ||
+              user.tenantId,
+          ],
+          ["Workspace Slug", tenant.slug],
         ].map(([label, value]) => (
           <div className="org-info-item" key={label}>
             <span>{label}</span>
@@ -459,8 +700,8 @@ function OrganizationDashboard() {
       </div>
 
       <p className="org-muted-note">
-        Organization details are loaded from your authenticated backend.
-        Editing can be connected to your organization update endpoint.
+        Organization information is displayed from your saved registration
+        details and authenticated backend.
       </p>
     </section>
   );
@@ -538,17 +779,25 @@ function OrganizationDashboard() {
           <span>Logged-in User</span>
           <strong>{userName}</strong>
         </div>
+
         <div className="org-info-item">
           <span>Email</span>
           <strong>{user.email || "Not available"}</strong>
         </div>
+
         <div className="org-info-item">
           <span>Role</span>
-          <strong>{user.role || user.primaryRole || "Organization Admin"}</strong>
+          <strong>{getDisplayRole(user)}</strong>
         </div>
+
         <div className="org-info-item">
-          <span>Tenant</span>
-          <strong>{tenant.name || organizationName}</strong>
+          <span>Organization</span>
+          <strong>{organizationName}</strong>
+        </div>
+
+        <div className="org-info-item">
+          <span>Workspace Slug</span>
+          <strong>{tenant.slug || "Not available"}</strong>
         </div>
       </div>
 
@@ -586,15 +835,6 @@ function OrganizationDashboard() {
         return renderOverview();
     }
   };
-
-  if (loading) {
-    return (
-      <div className="org-loading">
-        <div className="org-spinner" />
-        <p>Loading your organization workspace...</p>
-      </div>
-    );
-  }
 
   return (
     <div className="org-dashboard">
@@ -661,9 +901,11 @@ function OrganizationDashboard() {
             <div className="org-user-avatar">{initials(userName)}</div>
             <div className="org-user-details">
               <strong>{userName}</strong>
-              <span>{user.role || user.primaryRole || "Admin"}</span>
+              <span>{getDisplayRole(user)}</span>
             </div>
-            <button title="Sign out" onClick={logout}>↗</button>
+            <button title="Sign out" onClick={logout}>
+              ↗
+            </button>
           </div>
         </div>
       </aside>
@@ -677,6 +919,7 @@ function OrganizationDashboard() {
             >
               ☰
             </button>
+
             <div>
               <span className="org-breadcrumb">Workspace /</span>
               <strong>{pageTitles[activePage]}</strong>
@@ -685,16 +928,21 @@ function OrganizationDashboard() {
 
           <div className="org-topbar-right">
             <span className="org-topbar-status">
-              <i /> Workspace Active
+              <i />
+              {offline ? "Offline Mode" : "Workspace Active"}
             </span>
+
             <button
               className="org-notification"
-              title="Notifications"
+              title="Activity"
               onClick={() => changePage("activity")}
             >
               ♧
             </button>
-            <div className="org-topbar-avatar">{initials(userName)}</div>
+
+            <div className="org-topbar-avatar">
+              {initials(userName)}
+            </div>
           </div>
         </header>
 
@@ -743,7 +991,10 @@ function MemberTable({ members }) {
       <div className="org-empty">
         <span>♙</span>
         <strong>No members found</strong>
-        <p>Organization users will appear here once registered.</p>
+        <p>
+          Organization users will appear here once registered or loaded
+          from your saved dashboard data.
+        </p>
       </div>
     );
   }
@@ -759,31 +1010,51 @@ function MemberTable({ members }) {
             <th>STATUS</th>
           </tr>
         </thead>
+
         <tbody>
-          {members.map((member) => {
+          {members.map((member, index) => {
             const name =
-              `${member.first_name || ""} ${member.last_name || ""}`.trim() ||
+              `${member.first_name || ""} ${
+                member.last_name || ""
+              }`.trim() ||
+              member.username ||
               member.name ||
               "Unnamed User";
 
             return (
-              <tr key={member.id || member.uuid || member.email}>
+              <tr
+                key={
+                  member._id ||
+                  member.id ||
+                  member.uuid ||
+                  member.email ||
+                  index
+                }
+              >
                 <td>
                   <div className="org-member-cell">
-                    <div className="org-member-avatar">{initials(name)}</div>
+                    <div className="org-member-avatar">
+                      {initials(name)}
+                    </div>
                     <strong>{name}</strong>
                   </div>
                 </td>
+
                 <td>{member.email || "—"}</td>
+
                 <td>
                   <span className="org-role-tag">
-                    {member.role || member.primaryRole || "Member"}
+                    {member.role ||
+                      member.primaryRole ||
+                      "Member"}
                   </span>
                 </td>
+
                 <td>
                   <span
                     className={`org-member-status ${
-                      String(member.status || "").toLowerCase() === "active"
+                      String(member.status || "").toLowerCase() ===
+                      "active"
                         ? "active"
                         : "pending"
                     }`}
@@ -816,7 +1087,7 @@ function ActivityList({ activities }) {
       {activities.map((activity, index) => (
         <div
           className="org-activity-item"
-          key={activity.id || activity.uuid || index}
+          key={activity._id || activity.id || activity.uuid || index}
         >
           <div className="org-activity-dot" />
           <div>
@@ -827,8 +1098,10 @@ function ActivityList({ activities }) {
                 "Organization activity"}
             </strong>
             <span>
-              {activity.created_at
-                ? new Date(activity.created_at).toLocaleString()
+              {activity.created_at || activity.createdAt
+                ? new Date(
+                    activity.created_at || activity.createdAt
+                  ).toLocaleString()
                 : "Date unavailable"}
             </span>
           </div>
