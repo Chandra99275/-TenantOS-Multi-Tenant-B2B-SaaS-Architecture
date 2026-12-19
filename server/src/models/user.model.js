@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
@@ -34,6 +35,8 @@ const userSchema = new mongoose.Schema(
       required: true,
       trim: true,
       lowercase: true,
+      unique: true,
+      index: true,
     },
 
     password_hash: {
@@ -68,19 +71,13 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-// Same email can exist in different companies.
-// Within one company, email must be unique.
+// Email must be unique across the entire platform.
 userSchema.index(
-  {
-    email: 1,
-    tenant_id: 1,
-  },
-  {
-    unique: true,
-  }
+  { email: 1 },
+  { unique: true }
 );
 
-// Username uniqueness within a company.
+// Username must be unique within each company.
 userSchema.index(
   {
     username: 1,
