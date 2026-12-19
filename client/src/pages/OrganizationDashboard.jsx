@@ -1,152 +1,109 @@
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import "./OrganizationDashboard.css";
 
 const API_BASE =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1";
 
-const navigation = [
-  { id: "overview", icon: "▦", label: "Overview" },
-  { id: "members", icon: "♙", label: "Members" },
-  { id: "roles", icon: "♧", label: "Roles & Permissions" },
-  { id: "organization", icon: "▣", label: "Organization" },
-  { id: "activity", icon: "◷", label: "Activity Logs" },
-  { id: "billing", icon: "◇", label: "Subscription" },
-  { id: "settings", icon: "⚙", label: "Settings" },
+const DEFAULT_ROLES = [
+  { id: "owner", name: "Organization Owner", description: "Full organization access", permissions: ["all"], color: "#7957e8", members: 1, system: true },
+  { id: "admin", name: "Administrator", description: "Manage organization operations", permissions: ["members", "roles", "organization", "activity"], color: "#3975ed", members: 0, system: true },
+  { id: "manager", name: "Manager", description: "Manage teams and employees", permissions: ["members", "activity"], color: "#0891b2", members: 0, system: false },
+  { id: "finance", name: "Finance", description: "Manage financial operations", permissions: ["billing", "reports"], color: "#059669", members: 0, system: false },
+  { id: "employee", name: "Employee", description: "Access assigned workspace features", permissions: ["profile"], color: "#d97706", members: 0, system: false },
 ];
 
-const getToken = () =>
-  localStorage.getItem("token") ||
-  localStorage.getItem("accessToken") ||
-  localStorage.getItem("authToken");
+const PERMISSIONS = [
+  { id: "members", label: "Manage employees", group: "Organization" },
+  { id: "roles", label: "Manage roles", group: "Organization" },
+  { id: "organization", label: "Edit organization", group: "Organization" },
+  { id: "activity", label: "View activity logs", group: "Organization" },
+  { id: "billing", label: "Manage billing", group: "Finance" },
+  { id: "reports", label: "View reports", group: "Finance" },
+  { id: "profile", label: "Access personal profile", group: "General" },
+];
+
+const NAVIGATION = [
+  { section: "WORKSPACE", items: [
+    { id: "overview", icon: "◫", label: "Overview" },
+    { id: "members", icon: "♙", label: "Employees" },
+    { id: "roles", icon: "♧", label: "Roles & permissions" },
+    { id: "invitations", icon: "✉", label: "Invitations" },
+  ]},
+  { section: "MANAGEMENT", items: [
+    { id: "organization", icon: "▣", label: "Organization" },
+    { id: "activity", icon: "◷", label: "Activity logs" },
+    { id: "billing", icon: "◇", label: "Subscription" },
+    { id: "branding", icon: "✦", label: "Branding studio" },
+  ]},
+  { section: "PREFERENCES", items: [
+    { id: "settings", icon: "⚙", label: "Settings" },
+  ]},
+];
 
 const readStorage = (...keys) => {
   for (const key of keys) {
     try {
       const value = localStorage.getItem(key);
       if (value) return JSON.parse(value);
-    } catch {
-      // Ignore invalid stored JSON.
-    }
+    } catch {}
   }
   return {};
 };
 
-const getStoredUser = () =>
-  readStorage("user", "currentUser");
+const getToken = () =>
+  localStorage.getItem("token") ||
+  localStorage.getItem("accessToken") ||
+  localStorage.getItem("authToken");
 
-const getStoredTenant = () =>
-  readStorage("tenant", "currentTenant");
+const getInitials = (name = "") =>
+  String(name).trim().split(/\s+/).filter(Boolean).slice(0, 2)
+    .map((part) => part[0].toUpperCase()).join("") || "U";
 
-const getStoredOrganization = () =>
-  readStorage("organization", "currentOrganization");
+const getUserName = (user) =>
+  user?.first_name || user?.firstName || user?.username ||
+  user?.name || user?.email?.split("@")[0] || "Administrator";
 
-const getTenantId = (user, tenant) =>
-  tenant?._id ||
-  tenant?.id ||
-  tenant?.tenant_id ||
-  user?.tenant_id ||
-  user?.tenantId ||
-  "default";
+const getOrgName = (organization, tenant, user) =>
+  organization?.name || organization?.companyName ||
+  organization?.company_name || tenant?.name ||
+  tenant?.companyName || user?.organization_name ||
+  user?.organizationName || "Your Organization";
 
-const getCacheKey = (user, tenant) => {
-  const identity = user?.email || user?._id || user?.id || "user";
-  return `tenantos_dashboard_${getTenantId(user, tenant)}_${identity}`;
+const unwrap = (response) => response?.data?.data ?? response?.data ?? response;
+
+const getObject = (response) => {
+  const data = unwrap(response);
+  if (Array.isArray(data)) return data[0] || {};
+  return data?.organization || data?.tenant || data?.user || data || {};
 };
 
-const getInitialDashboardData = (user, tenant) => {
-  try {
-    const cached = JSON.parse(
-      localStorage.getItem(getCacheKey(user, tenant)) || "{}"
-    );
+const getList = (response) => {
+  const data = unwrap(response);
+  if (Array.isArray(data)) return data;
+  return data?.users || data?.members || data?.items ||
+    data?.logs || data?.activities || [];
+};
 
+const initialBranding = () => {
+  try {
     return {
-      organization: {
-        ...getStoredOrganization(),
-        ...(cached.organization || {}),
-      },
-      members: Array.isArray(cached.members) ? cached.members : [],
-      activities: Array.isArray(cached.activities)
-        ? cached.activities
-        : [],
-      tenant: {
-        ...tenant,
-        ...(cached.tenant || {}),
-      },
+      primary: "#4169e1",
+      secondary: "#14b8a6",
+      logo: "",
+      companyName: "",
+      ...JSON.parse(localStorage.getItem("tenantos_branding") || "{}"),
     };
   } catch {
-    return {
-      organization: getStoredOrganization(),
-      members: [],
-      activities: [],
-      tenant,
-    };
+    return { primary: "#4169e1", secondary: "#14b8a6", logo: "", companyName: "" };
   }
 };
 
-const extractData = (response) =>
-  response?.data?.data ?? response?.data ?? response;
-
-const extractList = (response) => {
-  let data = extractData(response);
-
-  if (Array.isArray(data)) return data;
-
-  if (Array.isArray(data?.users)) return data.users;
-  if (Array.isArray(data?.members)) return data.members;
-  if (Array.isArray(data?.organizations)) return data.organizations;
-  if (Array.isArray(data?.items)) return data.items;
-  if (Array.isArray(data?.logs)) return data.logs;
-  if (Array.isArray(data?.activities)) return data.activities;
-
-  return [];
-};
-
-const extractObject = (response) => {
-  let data = extractData(response);
-
-  if (Array.isArray(data)) return data[0] || {};
-
-  if (data?.organization) return data.organization;
-  if (data?.tenant) return data.tenant;
-  if (data?.user) return data.user;
-
-  return data || {};
-};
-
-const initials = (name = "") =>
-  String(name)
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase() || "U";
-
-const getOrganizationName = (organization, tenant, user) =>
-  organization?.name ||
-  organization?.companyName ||
-  organization?.company_name ||
-  tenant?.name ||
-  tenant?.companyName ||
-  tenant?.company_name ||
-  user?.organization_name ||
-  user?.organizationName ||
-  user?.companyName ||
-  user?.company_name ||
-  user?.tenant?.name ||
-  user?.organization?.name ||
-  "Your Organization";
-
-const getDisplayRole = (user) =>
-  user?.role ||
-  user?.primaryRole ||
-  user?.primary_role ||
-  "Organization Admin";
-
 function OrganizationDashboard() {
-  const [user] = useState(getStoredUser);
-  const [storedTenant] = useState(getStoredTenant);
+  const user = useMemo(() => readStorage("user", "currentUser"), []);
+  const [tenant, setTenant] = useState(() => readStorage("tenant", "currentTenant"));
+  const [organization, setOrganization] = useState(() => readStorage("organization", "currentOrganization"));
+
   const [activePage, setActivePage] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -154,105 +111,105 @@ function OrganizationDashboard() {
   const [error, setError] = useState("");
   const [offline, setOffline] = useState(false);
 
-  // Load cached data immediately. The dashboard does not wait for the API.
-  const [initialData] = useState(() =>
-    getInitialDashboardData(user, storedTenant)
-  );
+  const [members, setMembers] = useState([]);
+  const [activities, setActivities] = useState([]);
 
-  const [organization, setOrganization] = useState(
-    initialData.organization
-  );
-  const [tenant, setTenant] = useState(initialData.tenant);
-  const [members, setMembers] = useState(initialData.members);
-  const [activities, setActivities] = useState(initialData.activities);
+  const [roles, setRoles] = useState(() => {
+    const saved = readStorage("tenantos_roles");
+    return Array.isArray(saved) ? saved : DEFAULT_ROLES;
+  });
 
-  const userName =
-    user.first_name ||
-    user.firstName ||
-    user.username ||
-    user.name ||
-    user.email?.split("@")[0] ||
-    "Administrator";
+  const [invitations, setInvitations] = useState(() => {
+    const saved = readStorage("tenantos_invitations");
+    return Array.isArray(saved) ? saved : [];
+  });
 
-  const organizationName = getOrganizationName(
-    organization,
-    tenant,
-    user
-  );
+  const [branding, setBranding] = useState(initialBranding);
+  const [roleModal, setRoleModal] = useState(false);
+  const [inviteModal, setInviteModal] = useState(false);
+  const [editingRole, setEditingRole] = useState(null);
+  const [notification, setNotification] = useState("");
 
-  const persistDashboard = useCallback(
-    (nextData) => {
-      try {
-        localStorage.setItem(
-          getCacheKey(user, storedTenant),
-          JSON.stringify(nextData)
-        );
+  const [roleForm, setRoleForm] = useState({
+    name: "", description: "", permissions: ["profile"], color: "#4169e1",
+  });
 
-        // Keep the latest organization and tenant information available
-        // for the next dashboard visit.
-        if (nextData.tenant && Object.keys(nextData.tenant).length) {
-          localStorage.setItem(
-            "tenant",
-            JSON.stringify(nextData.tenant)
-          );
-        }
+  const [inviteForm, setInviteForm] = useState({
+    name: "", email: "", role: "employee",
+  });
 
-        if (
-          nextData.organization &&
-          Object.keys(nextData.organization).length
-        ) {
-          localStorage.setItem(
-            "organization",
-            JSON.stringify(nextData.organization)
-          );
-        }
-      } catch (storageError) {
-        console.warn("Dashboard cache could not be saved:", storageError);
-      }
-    },
-    [user, storedTenant]
-  );
+  const userName = getUserName(user);
+  const organizationName = getOrgName(organization, tenant, user);
+  const ownerEmail = user?.email || "";
+  const tenantId = tenant?._id || tenant?.id || tenant?.tenant_id || user?.tenantId || "";
 
-  const apiRequest = async (endpoint) => {
+  const activeMembers = members.filter(
+    (member) => String(member.status || "").toLowerCase() === "active"
+  ).length;
+
+  const pendingInvitations = invitations.filter(
+    (item) => item.status === "pending"
+  ).length;
+
+  const filteredMembers = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return members;
+
+    return members.filter((member) => {
+      const name = [member.first_name, member.last_name, member.username, member.name]
+        .filter(Boolean).join(" ").toLowerCase();
+
+      return name.includes(query) ||
+        (member.email || "").toLowerCase().includes(query) ||
+        (member.role || "").toLowerCase().includes(query);
+    });
+  }, [members, search]);
+
+  useEffect(() => {
+    localStorage.setItem("tenantos_roles", JSON.stringify(roles));
+  }, [roles]);
+
+  useEffect(() => {
+    localStorage.setItem("tenantos_invitations", JSON.stringify(invitations));
+  }, [invitations]);
+
+  useEffect(() => {
+    localStorage.setItem("tenantos_branding", JSON.stringify(branding));
+    document.documentElement.style.setProperty("--org-primary", branding.primary);
+    document.documentElement.style.setProperty("--org-secondary", branding.secondary);
+  }, [branding]);
+
+  useEffect(() => {
+    loadDashboard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function apiRequest(endpoint) {
     const token = getToken();
     const controller = new AbortController();
-
-    // Avoid leaving the dashboard waiting indefinitely for a stopped API.
-    const timeout = setTimeout(() => controller.abort(), 5000);
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
 
     try {
-      const response = await fetch(
-        `${API_BASE.replace(/\/$/, "")}${endpoint}`,
-        {
-          method: "GET",
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          signal: controller.signal,
-        }
-      );
+      const response = await fetch(`${API_BASE.replace(/\/$/, "")}${endpoint}`, {
+        headers: {
+          Accept: "application/json",
+          Authorization: token ? `Bearer ${token}` : "",
+        },
+        signal: controller.signal,
+      });
 
       const result = await response.json().catch(() => ({}));
 
-      if (response.status === 401) {
-        throw new Error("Your session has expired. Please log in again.");
-      }
-
-      if (!response.ok) {
-        throw new Error(
-          result.message || `Unable to load ${endpoint}`
-        );
-      }
+      if (response.status === 401) throw new Error("SESSION_EXPIRED");
+      if (!response.ok) throw new Error(result.message || `Request failed: ${endpoint}`);
 
       return result;
     } finally {
-      clearTimeout(timeout);
+      window.clearTimeout(timeout);
     }
-  };
+  }
 
-  const loadDashboard = useCallback(async () => {
+  async function loadDashboard() {
     if (!getToken()) {
       window.location.href = "/login";
       return;
@@ -262,650 +219,281 @@ function OrganizationDashboard() {
     setError("");
 
     try {
-      const results = await Promise.allSettled([
-        apiRequest("/organizations"),
-        apiRequest("/users"),
-        apiRequest("/tenants/me"),
-        apiRequest("/audit-logs"),
-      ]);
+      const endpoints = ["/organizations", "/users", "/tenants/me", "/audit-logs"];
+      const results = await Promise.allSettled(endpoints.map(apiRequest));
 
-      let nextOrganization = { ...organization };
-      let nextMembers = [...members];
-      let nextTenant = { ...tenant };
-      let nextActivities = [...activities];
-
-      let successfulRequests = 0;
-      let authenticationError = "";
+      let successCount = 0;
+      let sessionExpired = false;
 
       if (results[0].status === "fulfilled") {
-        const result = extractObject(results[0].value);
-
-        if (result && Object.keys(result).length) {
-          nextOrganization = {
-            ...nextOrganization,
-            ...result,
-          };
-        }
-
-        successfulRequests++;
-      } else if (
-        results[0].reason?.message?.includes("session has expired")
-      ) {
-        authenticationError = results[0].reason.message;
+        setOrganization((previous) => ({ ...previous, ...getObject(results[0].value) }));
+        successCount++;
       }
 
       if (results[1].status === "fulfilled") {
-        nextMembers = extractList(results[1].value);
-        successfulRequests++;
-      } else if (
-        results[1].reason?.message?.includes("session has expired")
-      ) {
-        authenticationError = results[1].reason.message;
+        setMembers(getList(results[1].value));
+        successCount++;
       }
 
       if (results[2].status === "fulfilled") {
-        const result = extractObject(results[2].value);
-
-        if (result && Object.keys(result).length) {
-          nextTenant = {
-            ...nextTenant,
-            ...result,
-          };
-        }
-
-        successfulRequests++;
-      } else if (
-        results[2].reason?.message?.includes("session has expired")
-      ) {
-        authenticationError = results[2].reason.message;
+        const nextTenant = getObject(results[2].value);
+        setTenant((previous) => ({ ...previous, ...nextTenant }));
+        localStorage.setItem("tenant", JSON.stringify(nextTenant));
+        successCount++;
       }
 
       if (results[3].status === "fulfilled") {
-        nextActivities = extractList(results[3].value);
-        successfulRequests++;
-      } else if (
-        results[3].reason?.message?.includes("session has expired")
-      ) {
-        authenticationError = results[3].reason.message;
+        setActivities(getList(results[3].value));
+        successCount++;
       }
 
-      if (authenticationError) {
-        setError(authenticationError);
-      }
+      sessionExpired = results.some(
+        (result) => result.status === "rejected" &&
+          result.reason?.message === "SESSION_EXPIRED"
+      );
 
-      setOrganization(nextOrganization);
-      setMembers(nextMembers);
-      setTenant(nextTenant);
-      setActivities(nextActivities);
-
-      persistDashboard({
-        organization: nextOrganization,
-        members: nextMembers,
-        tenant: nextTenant,
-        activities: nextActivities,
-      });
-
-      if (successfulRequests === 0) {
+      if (sessionExpired) {
+        setError("Your session has expired. Please sign in again.");
+      } else if (successCount === 0) {
         setOffline(true);
-        setError(
-          "Backend is currently unavailable. Showing your saved organization information."
-        );
+        setError("Backend unavailable. Showing locally saved workspace information.");
       } else {
         setOffline(false);
-
-        if (successfulRequests < 4) {
-          setError(
-            "Some dashboard information could not be refreshed. Available saved information is still displayed."
-          );
-        }
+        if (successCount < 4) setError("Some workspace information could not be refreshed.");
       }
     } catch (err) {
-      console.error("Dashboard loading error:", err);
+      console.error(err);
       setOffline(true);
-      setError(
-        "Backend is currently unavailable. Showing your saved organization information."
-      );
+      setError("Unable to connect to the backend.");
     } finally {
       setRefreshing(false);
     }
-  }, [
-    organization,
-    members,
-    tenant,
-    activities,
-    persistDashboard,
-  ]);
+  }
 
-  useEffect(() => {
-    if (!getToken()) {
-      window.location.href = "/login";
-      return;
-    }
+  function notify(message) {
+    setNotification(message);
+    window.clearTimeout(notify.timeout);
+    notify.timeout = window.setTimeout(() => setNotification(""), 3000);
+  }
 
-    loadDashboard();
-  }, []);
-
-  const activeMembers = useMemo(
-    () =>
-      members.filter(
-        (member) =>
-          String(member.status || "").toLowerCase() === "active"
-      ).length,
-    [members]
-  );
-
-  const pendingMembers = useMemo(
-    () =>
-      members.filter((member) =>
-        ["pending", "invited", "invitation_pending"].includes(
-          String(member.status || "").toLowerCase()
-        )
-      ).length,
-    [members]
-  );
-
-  const filteredMembers = useMemo(() => {
-    const query = search.toLowerCase().trim();
-
-    return members.filter((member) => {
-      const name = `${member.first_name || ""} ${
-        member.last_name || ""
-      } ${member.username || member.name || ""}`.toLowerCase();
-
-      return (
-        name.includes(query) ||
-        (member.email || "").toLowerCase().includes(query) ||
-        (member.role || "").toLowerCase().includes(query)
-      );
-    });
-  }, [members, search]);
-
-  const logout = () => {
-    [
-      "token",
-      "accessToken",
-      "authToken",
-      "user",
-      "currentUser",
-      "tenant",
-      "currentTenant",
-      "organization",
-      "currentOrganization",
-    ].forEach((key) => localStorage.removeItem(key));
-
-    window.location.href = "/login";
-  };
-
-  const changePage = (page) => {
+  function navigate(page) {
     setActivePage(page);
     setSidebarOpen(false);
     setSearch("");
-  };
+  }
 
-  const renderOverview = () => (
-    <>
-      <div className="org-welcome">
-        <div>
-          <span className="org-eyebrow">ORGANIZATION WORKSPACE</span>
-          <h1>Welcome back, {userName}!</h1>
-          <p>
-            Here's what's happening across {organizationName}.
-          </p>
-        </div>
+  function openCreateRole() {
+    setEditingRole(null);
+    setRoleForm({ name: "", description: "", permissions: ["profile"], color: "#4169e1" });
+    setRoleModal(true);
+  }
 
-        <button
-          className="org-refresh"
-          onClick={loadDashboard}
-          disabled={refreshing}
-        >
-          ↻ {refreshing ? "Refreshing..." : "Refresh"}
-        </button>
-      </div>
+  function editRole(role) {
+    setEditingRole(role);
+    setRoleForm({
+      name: role.name,
+      description: role.description,
+      permissions: [...role.permissions],
+      color: role.color,
+    });
+    setRoleModal(true);
+  }
 
-      {error && (
-        <div className="org-error">
-          {error}
-        </div>
-      )}
+  function saveRole(event) {
+    event.preventDefault();
+    if (!roleForm.name.trim()) return;
 
-      <div className="org-stat-grid">
-        <StatCard
-          icon="♙"
-          label="Total Members"
-          value={members.length}
-          color="blue"
-          detail="Registered organization users"
-        />
+    if (editingRole) {
+      setRoles((previous) => previous.map((role) =>
+        role.id === editingRole.id ? { ...role, ...roleForm } : role
+      ));
+      notify("Role updated locally.");
+    } else {
+      setRoles((previous) => [...previous, {
+        ...roleForm,
+        id: `custom-${Date.now()}`,
+        members: 0,
+        system: false,
+      }]);
+      notify("Role created locally.");
+    }
 
-        <StatCard
-          icon="✓"
-          label="Active Members"
-          value={activeMembers}
-          color="green"
-          detail="Currently active users"
-        />
+    setRoleModal(false);
+  }
 
-        <StatCard
-          icon="◷"
-          label="Pending Invitations"
-          value={pendingMembers}
-          color="orange"
-          detail="Awaiting activation"
-        />
+  function deleteRole(role) {
+    if (role.system) return notify("System roles cannot be deleted.");
+    if (!window.confirm(`Delete ${role.name}?`)) return;
 
-        <StatCard
-          icon="♧"
-          label="Organization"
-          value={organization.status || tenant.status || "Active"}
-          color="purple"
-          detail="Organization status"
-          isText
-        />
-      </div>
+    setRoles((previous) => previous.filter((item) => item.id !== role.id));
+    notify("Role removed locally.");
+  }
 
-      <div className="org-main-grid">
-        <section className="org-panel org-quick-panel">
-          <div className="org-panel-heading">
-            <div>
-              <h2>Quick Actions</h2>
-              <p>Manage your organization</p>
-            </div>
-          </div>
+  function togglePermission(permission) {
+    setRoleForm((previous) => ({
+      ...previous,
+      permissions: previous.permissions.includes(permission)
+        ? previous.permissions.filter((item) => item !== permission)
+        : [...previous.permissions, permission],
+    }));
+  }
 
-          <div className="org-quick-grid">
-            <QuickAction
-              icon="♙"
-              title="Manage Members"
-              description="View and manage employees"
-              onClick={() => changePage("members")}
-            />
+  function createInvitation(event) {
+    event.preventDefault();
 
-            <QuickAction
-              icon="♧"
-              title="Roles & Permissions"
-              description="Control user access"
-              onClick={() => changePage("roles")}
-            />
+    const email = inviteForm.email.trim().toLowerCase();
+    if (!inviteForm.name.trim() || !email) return;
 
-            <QuickAction
-              icon="▣"
-              title="Organization Profile"
-              description="Update company information"
-              onClick={() => changePage("organization")}
-            />
+    if (invitations.some((item) => item.email === email && item.status === "pending")) {
+      return notify("A pending invitation already exists for this email.");
+    }
 
-            <QuickAction
-              icon="⚙"
-              title="Settings"
-              description="Configure workspace"
-              onClick={() => changePage("settings")}
-            />
-          </div>
-        </section>
+    const random = crypto.getRandomValues(new Uint8Array(6));
+    const code = "TENANT-" + Array.from(random)
+      .map((number) => (number % 36).toString(36))
+      .join("").toUpperCase();
 
-        <section className="org-panel org-profile-panel">
-          <div className="org-panel-heading">
-            <div>
-              <h2>Organization Profile</h2>
-              <p>Your workspace information</p>
-            </div>
-            <span className="org-status">
-              ● {organization.status || tenant.status || "Active"}
-            </span>
-          </div>
+    const invitation = {
+      id: `invite-${Date.now()}`,
+      name: inviteForm.name.trim(),
+      email,
+      role: inviteForm.role,
+      code,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    };
 
-          <div className="org-company-avatar">
-            {initials(organizationName)}
-          </div>
+    setInvitations((previous) => [invitation, ...previous]);
+    setInviteForm({ name: "", email: "", role: "employee" });
+    setInviteModal(false);
+    notify("Invitation code generated locally.");
+  }
 
-          <h3>{organizationName}</h3>
+  async function copyText(value) {
+    try {
+      await navigator.clipboard.writeText(value);
+      notify("Copied to clipboard.");
+    } catch {
+      notify("Unable to copy. Please copy the code manually.");
+    }
+  }
 
-          <p className="org-company-email">
-            {organization.contact_email ||
-              organization.email ||
-              tenant.email ||
-              user.email ||
-              "No email available"}
-          </p>
+  function prepareInvitationEmail(invitation) {
+    const role = roles.find((item) => item.id === invitation.role);
 
-          <div className="org-profile-details">
-            <div>
-              <span>Industry</span>
-              <strong>{organization.industry || "Not specified"}</strong>
-            </div>
-            <div>
-              <span>Company Size</span>
-              <strong>
-                {organization.company_size ||
-                  tenant.company_size ||
-                  tenant.companySize ||
-                  "Not specified"}
-              </strong>
-            </div>
-            <div>
-              <span>Website</span>
-              <strong>{organization.website || "Not specified"}</strong>
-            </div>
-          </div>
+    const subject = `Invitation to join ${organizationName}`;
+    const body = [
+      `Hello ${invitation.name},`,
+      "",
+      `You have been invited to join ${organizationName} on TenantOS.`,
+      `Joining code: ${invitation.code}`,
+      `Assigned role: ${role?.name || invitation.role}`,
+      "",
+      "Please contact your organization administrator to complete account setup.",
+    ].join("\n");
 
-          <button
-            className="org-outline-button"
-            onClick={() => changePage("organization")}
-          >
-            View Organization →
-          </button>
-        </section>
-      </div>
+    window.location.href =
+      `mailto:${encodeURIComponent(invitation.email)}` +
+      `?subject=${encodeURIComponent(subject)}` +
+      `&body=${encodeURIComponent(body)}`;
+  }
 
-      <section className="org-panel org-recent-panel">
-        <div className="org-panel-heading">
-          <div>
-            <h2>Recent Members</h2>
-            <p>Latest users in your organization</p>
-          </div>
-          <button
-            className="org-text-button"
-            onClick={() => changePage("members")}
-          >
-            View all →
-          </button>
-        </div>
+  function uploadLogo(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
 
-        <MemberTable members={members.slice(0, 5)} />
-      </section>
+    if (!file.type.startsWith("image/")) return notify("Select a valid image.");
+    if (file.size > 2 * 1024 * 1024) return notify("Logo must be smaller than 2 MB.");
 
-      <section className="org-panel org-recent-panel">
-        <div className="org-panel-heading">
-          <div>
-            <h2>Recent Activity</h2>
-            <p>Latest recorded organization events</p>
-          </div>
-          <button
-            className="org-text-button"
-            onClick={() => changePage("activity")}
-          >
-            View all →
-          </button>
-        </div>
+    const reader = new FileReader();
+    reader.onload = () => {
+      setBranding((previous) => ({ ...previous, logo: reader.result }));
+      notify("Logo preview updated locally.");
+    };
+    reader.readAsDataURL(file);
+  }
 
-        <ActivityList activities={activities.slice(0, 5)} />
-      </section>
-    </>
-  );
-
-  const renderMembers = () => (
-    <section className="org-panel org-page-panel">
-      <div className="org-panel-heading">
-        <div>
-          <h2>Organization Members</h2>
-          <p>View and manage your organization users.</p>
-        </div>
-        <span className="org-count">{members.length} Members</span>
-      </div>
-
-      <div className="org-toolbar">
-        <input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search members by name, email or role..."
-        />
-      </div>
-
-      <MemberTable members={filteredMembers} />
-    </section>
-  );
-
-  const renderOrganization = () => (
-    <section className="org-panel org-page-panel">
-      <div className="org-panel-heading">
-        <div>
-          <h2>Organization Information</h2>
-          <p>Details associated with your workspace.</p>
-        </div>
-      </div>
-
-      <div className="org-info-grid">
-        {[
-          ["Organization Name", organizationName],
-          ["Industry", organization.industry],
-          [
-            "Company Size",
-            organization.company_size ||
-              tenant.company_size ||
-              tenant.companySize,
-          ],
-          ["Website", organization.website],
-          [
-            "Contact Email",
-            organization.contact_email || user.email,
-          ],
-          ["Phone", organization.phone],
-          ["Address", organization.address],
-          ["Status", organization.status || tenant.status],
-          [
-            "Tenant ID",
-            tenant._id ||
-              tenant.id ||
-              tenant.tenant_id ||
-              user.tenant_id ||
-              user.tenantId,
-          ],
-          ["Workspace Slug", tenant.slug],
-        ].map(([label, value]) => (
-          <div className="org-info-item" key={label}>
-            <span>{label}</span>
-            <strong>{value || "Not available"}</strong>
-          </div>
-        ))}
-      </div>
-
-      <p className="org-muted-note">
-        Organization information is displayed from your saved registration
-        details and authenticated backend.
-      </p>
-    </section>
-  );
-
-  const renderActivity = () => (
-    <section className="org-panel org-page-panel">
-      <div className="org-panel-heading">
-        <div>
-          <h2>Activity Logs</h2>
-          <p>Organization activity and system events.</p>
-        </div>
-      </div>
-      <ActivityList activities={activities} />
-    </section>
-  );
-
-  const renderRoles = () => (
-    <section className="org-panel org-page-panel">
-      <div className="org-panel-heading">
-        <div>
-          <h2>Roles & Permissions</h2>
-          <p>Organization access control.</p>
-        </div>
-      </div>
-
-      <div className="org-feature-message">
-        <span>♧</span>
-        <h3>Role-based access control</h3>
-        <p>
-          Manage administrator, manager, and employee access through your
-          backend RBAC configuration.
-        </p>
-        <p className="org-muted-note">
-          Connect this page to your existing roles and permissions API to
-          display and edit the actual permissions.
-        </p>
-      </div>
-    </section>
-  );
-
-  const renderBilling = () => (
-    <section className="org-panel org-page-panel">
-      <div className="org-panel-heading">
-        <div>
-          <h2>Subscription</h2>
-          <p>Organization subscription information.</p>
-        </div>
-      </div>
-
-      <div className="org-subscription-card">
-        <span>Current Plan</span>
-        <h2>{tenant.plan_name || tenant.plan || "Free Plan"}</h2>
-        <span>
-          Status: {tenant.subscription_status || "Not configured"}
-        </span>
-        <p>
-          Subscription and payment details will appear here when connected
-          to your billing API.
-        </p>
-      </div>
-    </section>
-  );
-
-  const renderSettings = () => (
-    <section className="org-panel org-page-panel">
-      <div className="org-panel-heading">
-        <div>
-          <h2>Workspace Settings</h2>
-          <p>Account and workspace information.</p>
-        </div>
-      </div>
-
-      <div className="org-info-grid">
-        <div className="org-info-item">
-          <span>Logged-in User</span>
-          <strong>{userName}</strong>
-        </div>
-
-        <div className="org-info-item">
-          <span>Email</span>
-          <strong>{user.email || "Not available"}</strong>
-        </div>
-
-        <div className="org-info-item">
-          <span>Role</span>
-          <strong>{getDisplayRole(user)}</strong>
-        </div>
-
-        <div className="org-info-item">
-          <span>Organization</span>
-          <strong>{organizationName}</strong>
-        </div>
-
-        <div className="org-info-item">
-          <span>Workspace Slug</span>
-          <strong>{tenant.slug || "Not available"}</strong>
-        </div>
-      </div>
-
-      <button className="org-logout-button" onClick={logout}>
-        Sign out of TenantOS
-      </button>
-    </section>
-  );
+  function logout() {
+    ["token", "accessToken", "authToken", "user", "currentUser"].forEach(
+      (key) => localStorage.removeItem(key)
+    );
+    window.location.href = "/login";
+  }
 
   const pageTitles = {
-    overview: "Dashboard",
-    members: "Members",
-    roles: "Roles & Permissions",
+    overview: "Overview",
+    members: "Employees",
+    roles: "Roles & permissions",
+    invitations: "Invitations",
     organization: "Organization",
-    activity: "Activity Logs",
+    activity: "Activity logs",
     billing: "Subscription",
+    branding: "Branding studio",
     settings: "Settings",
   };
 
-  const renderContent = () => {
-    switch (activePage) {
-      case "members":
-        return renderMembers();
-      case "organization":
-        return renderOrganization();
-      case "activity":
-        return renderActivity();
-      case "roles":
-        return renderRoles();
-      case "billing":
-        return renderBilling();
-      case "settings":
-        return renderSettings();
-      default:
-        return renderOverview();
-    }
-  };
-
   return (
-    <div className="org-dashboard">
-      {sidebarOpen && (
-        <div
-          className="org-sidebar-overlay"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+    <div className="org-app">
+      {sidebarOpen && <button className="org-mobile-overlay" onClick={() => setSidebarOpen(false)} aria-label="Close navigation" />}
 
-      <aside className={`org-sidebar ${sidebarOpen ? "open" : ""}`}>
-        <div className="org-brand">
-          <div className="org-brand-logo">T</div>
-          <div>
-            <h2>TenantOS</h2>
-            <span>ORGANIZATION CLOUD</span>
+      <aside className={`org-sidebar ${sidebarOpen ? "org-sidebar-open" : ""}`}>
+        <div className="org-logo-area">
+          <div className="org-logo-mark">T</div>
+          <div className="org-logo-text">
+            <strong>TenantOS</strong>
+            <span>BUSINESS CLOUD</span>
           </div>
-          <button
-            className="org-mobile-close"
-            onClick={() => setSidebarOpen(false)}
-          >
-            ×
-          </button>
+          <button className="org-close-sidebar" onClick={() => setSidebarOpen(false)}>×</button>
         </div>
 
-        <div className="org-workspace-label">WORKSPACE</div>
-
-        <div className="org-workspace">
-          <div className="org-workspace-icon">
-            {initials(organizationName)}
+        <div className="org-side-caption">ACTIVE WORKSPACE</div>
+        <div className="org-workspace-switcher">
+          <div className="org-workspace-avatar">
+            {branding.logo ? <img src={branding.logo} alt="" /> : getInitials(organizationName)}
           </div>
-          <div className="org-workspace-info">
+          <div className="org-workspace-copy">
             <strong>{organizationName}</strong>
-            <span>Organization</span>
+            <span>Organization owner</span>
           </div>
-          <span className="org-workspace-arrow">⌄</span>
+          <span className="org-chevron">⌄</span>
         </div>
 
-        <nav className="org-navigation">
-          <span className="org-nav-heading">MENU</span>
-
-          {navigation.map((item) => (
-            <button
-              key={item.id}
-              className={`org-nav-item ${
-                activePage === item.id ? "active" : ""
-              }`}
-              onClick={() => changePage(item.id)}
-            >
-              <span className="org-nav-icon">{item.icon}</span>
-              <span>{item.label}</span>
-            </button>
+        <nav className="org-nav">
+          {NAVIGATION.map((group) => (
+            <div className="org-nav-group" key={group.section}>
+              <span className="org-nav-heading">{group.section}</span>
+              {group.items.map((item) => (
+                <button
+                  key={item.id}
+                  className={`org-nav-item ${activePage === item.id ? "selected" : ""}`}
+                  onClick={() => navigate(item.id)}
+                >
+                  <span className="org-nav-icon">{item.icon}</span>
+                  <span>{item.label}</span>
+                  {item.id === "invitations" && pendingInvitations > 0 && (
+                    <i className="org-nav-badge">{pendingInvitations}</i>
+                  )}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
 
         <div className="org-sidebar-bottom">
-          <div className="org-help-card">
-            <span>✦</span>
-            <strong>Need assistance?</strong>
-            <p>Manage your workspace with TenantOS.</p>
+          <div className="org-sidebar-help">
+            <div className="org-help-icon">✦</div>
+            <strong>Make it yours</strong>
+            <p>Build a workspace that reflects your company.</p>
+            <button onClick={() => navigate("branding")}>Open branding studio →</button>
           </div>
 
-          <div className="org-sidebar-user">
-            <div className="org-user-avatar">{initials(userName)}</div>
-            <div className="org-user-details">
+          <div className="org-sidebar-profile">
+            <div className="org-avatar">{getInitials(userName)}</div>
+            <div className="org-profile-copy">
               <strong>{userName}</strong>
-              <span>{getDisplayRole(user)}</span>
+              <span>Workspace owner</span>
             </div>
-            <button title="Sign out" onClick={logout}>
-              ↗
-            </button>
+            <button title="Sign out" onClick={logout}>↗</button>
           </div>
         </div>
       </aside>
@@ -913,155 +501,322 @@ function OrganizationDashboard() {
       <main className="org-main">
         <header className="org-topbar">
           <div className="org-topbar-left">
-            <button
-              className="org-menu-toggle"
-              onClick={() => setSidebarOpen(true)}
-            >
-              ☰
-            </button>
-
-            <div>
-              <span className="org-breadcrumb">Workspace /</span>
-              <strong>{pageTitles[activePage]}</strong>
+            <button className="org-menu-button" onClick={() => setSidebarOpen(true)}>☰</button>
+            <div className="org-breadcrumb">
+              <span>Workspace</span><b>/</b><strong>{pageTitles[activePage]}</strong>
             </div>
           </div>
 
           <div className="org-topbar-right">
-            <span className="org-topbar-status">
-              <i />
-              {offline ? "Offline Mode" : "Workspace Active"}
-            </span>
-
-            <button
-              className="org-notification"
-              title="Activity"
-              onClick={() => changePage("activity")}
-            >
-              ♧
+            <div className={`org-connection ${offline ? "is-offline" : ""}`}>
+              <i />{offline ? "Offline" : "Connected"}
+            </div>
+            <button className="org-topbar-icon" onClick={() => navigate("invitations")} title="Invitations">
+              ♧{pendingInvitations > 0 && <i />}
             </button>
-
-            <div className="org-topbar-avatar">
-              {initials(userName)}
+            <div className="org-top-user">
+              <div className="org-avatar">{getInitials(userName)}</div>
+              <div><strong>{userName}</strong><span>Administrator</span></div>
             </div>
           </div>
         </header>
 
-        <div className="org-content">
-          {renderContent()}
+        <div className="org-page-content">
+          {error && (
+            <div className="org-alert">
+              <span>ⓘ {error}</span>
+              {error.toLowerCase().includes("session has expired") && <button onClick={logout}>Sign in again</button>}
+            </div>
+          )}
+
+          {activePage === "overview" && (
+            <OverviewPage
+              userName={userName}
+              organizationName={organizationName}
+              organization={organization}
+              tenant={tenant}
+              members={members}
+              roles={roles}
+              activities={activities}
+              invitations={invitations}
+              activeMembers={activeMembers}
+              pendingInvitations={pendingInvitations}
+              refreshing={refreshing}
+              onRefresh={loadDashboard}
+              onNavigate={navigate}
+            />
+          )}
+
+          {activePage === "members" && (
+            <MembersPage
+              members={filteredMembers}
+              search={search}
+              setSearch={setSearch}
+              onInvite={() => setInviteModal(true)}
+            />
+          )}
+
+          {activePage === "roles" && (
+            <RolesPage roles={roles} onCreate={openCreateRole} onEdit={editRole} onDelete={deleteRole} />
+          )}
+
+          {activePage === "invitations" && (
+            <InvitationsPage
+              invitations={invitations}
+              roles={roles}
+              onInvite={() => setInviteModal(true)}
+              onCopy={copyText}
+              onEmail={prepareInvitationEmail}
+              onCancel={(id) => {
+                setInvitations((previous) => previous.map((item) =>
+                  item.id === id ? { ...item, status: "cancelled" } : item
+                ));
+                notify("Invitation cancelled locally.");
+              }}
+            />
+          )}
+
+          {activePage === "organization" && (
+            <OrganizationPage organization={organization} tenant={tenant} organizationName={organizationName} tenantId={tenantId} />
+          )}
+
+          {activePage === "activity" && <ActivityPage activities={activities} />}
+
+          {activePage === "billing" && <BillingPage tenant={tenant} />}
+
+          {activePage === "branding" && (
+            <BrandingPage
+              branding={branding}
+              updateBranding={(field, value) => setBranding((previous) => ({ ...previous, [field]: value }))}
+              uploadLogo={uploadLogo}
+              saveBranding={() => notify("Branding saved locally. Backend persistence is not connected yet.")}
+              resetBranding={() => {
+                setBranding({ primary: "#4169e1", secondary: "#14b8a6", logo: "", companyName: "" });
+                notify("Branding reset.");
+              }}
+            />
+          )}
+
+          {activePage === "settings" && (
+            <SettingsPage user={user} userName={userName} organizationName={organizationName} tenant={tenant} onLogout={logout} />
+          )}
 
           <footer className="org-footer">
-            <span>© 2026 TenantOS</span>
-            <span>Secure Multi-Tenant Workspace</span>
+            <span>© 2026 TenantOS Technologies</span>
+            <span>Secure multi-tenant workspace</span>
           </footer>
         </div>
       </main>
+
+      {notification && <div className="org-toast"><span>✓</span>{notification}</div>}
+
+      {roleModal && (
+        <Modal title={editingRole ? "Edit role" : "Create a role"} eyebrow="ACCESS MANAGEMENT" onClose={() => setRoleModal(false)}>
+          <form onSubmit={saveRole}>
+            <FormField label="Role name">
+              <input required value={roleForm.name} onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })} placeholder="e.g. Project Manager" />
+            </FormField>
+            <FormField label="Description">
+              <textarea value={roleForm.description} onChange={(e) => setRoleForm({ ...roleForm, description: e.target.value })} placeholder="Describe this role..." />
+            </FormField>
+            <FormField label="Role color">
+              <input className="org-color-picker" type="color" value={roleForm.color} onChange={(e) => setRoleForm({ ...roleForm, color: e.target.value })} />
+            </FormField>
+            <FormField label="Permissions">
+              <div className="org-permission-list">
+                {PERMISSIONS.map((permission) => (
+                  <label key={permission.id} className="org-permission-item">
+                    <input
+                      type="checkbox"
+                      checked={roleForm.permissions.includes(permission.id)}
+                      onChange={() => togglePermission(permission.id)}
+                    />
+                    <span><strong>{permission.label}</strong><small>{permission.group}</small></span>
+                  </label>
+                ))}
+              </div>
+            </FormField>
+            <div className="org-modal-actions">
+              <button type="button" className="org-btn org-btn-light" onClick={() => setRoleModal(false)}>Cancel</button>
+              <button type="submit" className="org-btn org-btn-primary">{editingRole ? "Save changes" : "Create role"}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {inviteModal && (
+        <Modal title="Invite a team member" eyebrow="TEAM ONBOARDING" onClose={() => setInviteModal(false)}>
+          <form onSubmit={createInvitation}>
+            <p className="org-form-description">Create a local invitation record for {organizationName}. A real email invitation requires backend integration.</p>
+            <FormField label="Full name">
+              <input required value={inviteForm.name} onChange={(e) => setInviteForm({ ...inviteForm, name: e.target.value })} placeholder="Enter employee name" />
+            </FormField>
+            <FormField label="Work email">
+              <input required type="email" value={inviteForm.email} onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })} placeholder="employee@company.com" />
+            </FormField>
+            <FormField label="Assign role">
+              <select value={inviteForm.role} onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}>
+                {roles.filter((role) => role.id !== "owner").map((role) => (
+                  <option key={role.id} value={role.id}>{role.name}</option>
+                ))}
+              </select>
+            </FormField>
+            <div className="org-security-note">
+              <span>♧</span>
+              <p>A unique joining code will be generated locally. Connect an invitation API before using it for real employee registration.</p>
+            </div>
+            <div className="org-modal-actions">
+              <button type="button" className="org-btn org-btn-light" onClick={() => setInviteModal(false)}>Cancel</button>
+              <button type="submit" className="org-btn org-btn-primary">Generate invitation</button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }
 
-function StatCard({ icon, label, value, color, detail, isText }) {
+function PageHeading({ eyebrow, title, description, action }) {
+  return (
+    <div className="org-page-heading">
+      <div><span className="org-eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div>
+      {action}
+    </div>
+  );
+}
+
+function OverviewPage({ userName, organizationName, organization, tenant, members, roles, activities, invitations, activeMembers, pendingInvitations, refreshing, onRefresh, onNavigate }) {
+  return (
+    <>
+      <div className="org-welcome-row">
+        <div><span className="org-eyebrow">YOUR WORKSPACE</span><h1>Welcome back, {userName}</h1><p>Here's what's happening with your organization today.</p></div>
+        <button className="org-btn org-btn-light" onClick={onRefresh} disabled={refreshing}>↻ {refreshing ? "Refreshing..." : "Refresh data"}</button>
+      </div>
+
+      <div className="org-hero">
+        <div className="org-hero-copy">
+          <span className="org-hero-kicker">ORGANIZATION WORKSPACE</span>
+          <h2>{organizationName}</h2>
+          <p>Bring your people, permissions, and business operations together in one secure workspace.</p>
+          <button onClick={() => onNavigate("organization")}>View organization <span>→</span></button>
+        </div>
+        <div className="org-hero-art">
+          <div className="org-art-circle org-art-one" />
+          <div className="org-art-circle org-art-two" />
+          <div className="org-art-card"><span>WORKSPACE</span><strong>{getInitials(organizationName)}</strong><small>Connected and ready</small></div>
+        </div>
+      </div>
+
+      <div className="org-stats-grid">
+        <StatCard label="Total members" value={members.length} detail="Registered users" icon="♙" color="blue" />
+        <StatCard label="Active members" value={activeMembers} detail="Currently active" icon="✓" color="green" />
+        <StatCard label="Pending invitations" value={pendingInvitations} detail="Awaiting onboarding" icon="✉" color="orange" />
+        <StatCard label="Available roles" value={roles.length} detail="Access profiles" icon="♧" color="purple" />
+      </div>
+
+      <div className="org-section-title"><div><h2>Workspace management</h2><p>Manage the essential parts of your company workspace.</p></div></div>
+
+      <div className="org-quick-grid">
+        <QuickCard icon="♙" title="Employees" description="View and manage your team." onClick={() => onNavigate("members")} />
+        <QuickCard icon="♧" title="Roles & permissions" description="Define access for each role." onClick={() => onNavigate("roles")} />
+        <QuickCard icon="✉" title="Invite your team" description="Prepare new member invitations." onClick={() => onNavigate("invitations")} />
+        <QuickCard icon="✦" title="Branding studio" description="Customize your company identity." onClick={() => onNavigate("branding")} />
+      </div>
+
+      <div className="org-overview-columns">
+        <section className="org-card">
+          <CardHeader title="Recent members" subtitle="People in your organization" action={<button onClick={() => onNavigate("members")}>View all →</button>} />
+          <MemberTable members={members.slice(0, 5)} />
+        </section>
+
+        <section className="org-card">
+          <CardHeader title="Organization profile" subtitle="Your registered workspace" />
+          <div className="org-company-summary">
+            <div className="org-company-avatar">{getInitials(organizationName)}</div>
+            <h3>{organizationName}</h3>
+            <p>{organization?.email || organization?.contact_email || "Company workspace"}</p>
+            <div className="org-summary-list">
+              <div><span>Company size</span><strong>{organization?.company_size || tenant?.company_size || "Not specified"}</strong></div>
+              <div><span>Status</span><strong>{tenant?.status || "Active"}</strong></div>
+              <div><span>Workspace</span><strong>{tenant?.slug || "Registered"}</strong></div>
+            </div>
+            <button className="org-btn org-btn-light org-full-width" onClick={() => onNavigate("organization")}>View profile →</button>
+          </div>
+        </section>
+      </div>
+
+      <div className="org-overview-columns">
+        <section className="org-card">
+          <CardHeader title="Recent activity" subtitle="Latest workspace events" action={<button onClick={() => onNavigate("activity")}>View all →</button>} />
+          <ActivityList activities={activities.slice(0, 5)} />
+        </section>
+        <section className="org-card">
+          <CardHeader title="Pending invitations" subtitle="People waiting to join" action={<button onClick={() => onNavigate("invitations")}>View all →</button>} />
+          {invitations.filter((item) => item.status === "pending").length ? invitations.filter((item) => item.status === "pending").slice(0, 4).map((item) => (
+            <div className="org-mini-invite" key={item.id}>
+              <div className="org-avatar">{getInitials(item.name)}</div>
+              <div><strong>{item.name}</strong><span>{item.email}</span></div>
+              <StatusBadge status="pending" />
+            </div>
+          )) : <EmptyState icon="✉" title="No pending invitations" description="New invitations will appear here." />}
+        </section>
+      </div>
+    </>
+  );
+}
+
+function StatCard({ label, value, detail, icon, color }) {
   return (
     <div className="org-stat-card">
-      <div className="org-stat-top">
-        <span>{label}</span>
-        <div className={`org-stat-icon ${color}`}>{icon}</div>
-      </div>
-      <h2 className={isText ? "org-stat-text" : ""}>{value}</h2>
-      <p>{detail}</p>
+      <div className="org-stat-heading"><span>{label}</span><div className={`org-stat-icon ${color}`}>{icon}</div></div>
+      <strong className="org-stat-value">{value}</strong>
+      <span className="org-stat-detail">{detail}</span>
     </div>
   );
 }
 
-function QuickAction({ icon, title, description, onClick }) {
+function QuickCard({ icon, title, description, onClick }) {
   return (
-    <button className="org-quick-action" onClick={onClick}>
+    <button className="org-quick-card" onClick={onClick}>
       <span className="org-quick-icon">{icon}</span>
-      <span className="org-quick-text">
-        <strong>{title}</strong>
-        <small>{description}</small>
-      </span>
-      <span className="org-quick-arrow">→</span>
+      <strong>{title}</strong><p>{description}</p><span className="org-quick-arrow">↗</span>
     </button>
   );
 }
 
+function CardHeader({ title, subtitle, action }) {
+  return <div className="org-card-header"><div><h2>{title}</h2><p>{subtitle}</p></div>{action}</div>;
+}
+
+function MembersPage({ members, search, setSearch, onInvite }) {
+  return (
+    <>
+      <PageHeading eyebrow="PEOPLE & ACCESS" title="Employee management" description="Manage employees and review their organization access." action={<button className="org-btn org-btn-primary" onClick={onInvite}>＋ Invite member</button>} />
+      <section className="org-card org-page-card">
+        <CardHeader title="All employees" subtitle="Users registered in your workspace" />
+        <div className="org-toolbar"><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, email or role..." /><span>{members.length} members</span></div>
+        <MemberTable members={members} />
+      </section>
+    </>
+  );
+}
+
 function MemberTable({ members }) {
-  if (!members.length) {
-    return (
-      <div className="org-empty">
-        <span>♙</span>
-        <strong>No members found</strong>
-        <p>
-          Organization users will appear here once registered or loaded
-          from your saved dashboard data.
-        </p>
-      </div>
-    );
-  }
+  if (!members.length) return <EmptyState icon="♙" title="No members found" description="Members registered in your organization will appear here." />;
 
   return (
-    <div className="org-table-wrapper">
+    <div className="org-table-wrap">
       <table className="org-table">
-        <thead>
-          <tr>
-            <th>MEMBER</th>
-            <th>EMAIL</th>
-            <th>ROLE</th>
-            <th>STATUS</th>
-          </tr>
-        </thead>
-
+        <thead><tr><th>MEMBER</th><th>EMAIL ADDRESS</th><th>ROLE</th><th>STATUS</th></tr></thead>
         <tbody>
           {members.map((member, index) => {
-            const name =
-              `${member.first_name || ""} ${
-                member.last_name || ""
-              }`.trim() ||
-              member.username ||
-              member.name ||
-              "Unnamed User";
-
+            const name = [member.first_name, member.last_name].filter(Boolean).join(" ") || member.username || member.name || "Unnamed user";
             return (
-              <tr
-                key={
-                  member._id ||
-                  member.id ||
-                  member.uuid ||
-                  member.email ||
-                  index
-                }
-              >
-                <td>
-                  <div className="org-member-cell">
-                    <div className="org-member-avatar">
-                      {initials(name)}
-                    </div>
-                    <strong>{name}</strong>
-                  </div>
-                </td>
-
+              <tr key={member._id || member.id || member.email || index}>
+                <td><div className="org-member-cell"><div className="org-avatar">{getInitials(name)}</div><strong>{name}</strong></div></td>
                 <td>{member.email || "—"}</td>
-
-                <td>
-                  <span className="org-role-tag">
-                    {member.role ||
-                      member.primaryRole ||
-                      "Member"}
-                  </span>
-                </td>
-
-                <td>
-                  <span
-                    className={`org-member-status ${
-                      String(member.status || "").toLowerCase() ===
-                      "active"
-                        ? "active"
-                        : "pending"
-                    }`}
-                  >
-                    {member.status || "Unknown"}
-                  </span>
-                </td>
+                <td><span className="org-role-tag">{member.role || member.primaryRole || "Employee"}</span></td>
+                <td><StatusBadge status={member.status || "unknown"} /></td>
               </tr>
             );
           })}
@@ -1071,44 +826,180 @@ function MemberTable({ members }) {
   );
 }
 
-function ActivityList({ activities }) {
-  if (!activities.length) {
-    return (
-      <div className="org-empty">
-        <span>◷</span>
-        <strong>No activity recorded</strong>
-        <p>Recent organization events will appear here.</p>
+function RolesPage({ roles, onCreate, onEdit, onDelete }) {
+  return (
+    <>
+      <PageHeading eyebrow="ACCESS CONTROL" title="Roles & permissions" description="Control what members can see and manage in your workspace." action={<button className="org-btn org-btn-primary" onClick={onCreate}>＋ Create role</button>} />
+      <div className="org-role-grid">
+        {roles.map((role) => (
+          <div className="org-role-card" key={role.id}>
+            <div className="org-role-top"><div className="org-role-icon" style={{ color: role.color, background: `${role.color}15` }}>♧</div><span>{role.system ? "SYSTEM ROLE" : "CUSTOM ROLE"}</span></div>
+            <h3>{role.name}</h3><p>{role.description}</p>
+            <div className="org-role-member-count"><span>Assigned members</span><strong>{role.members || 0}</strong></div>
+            <div className="org-role-permissions"><strong>Permissions</strong><div>{role.permissions.includes("all") ? <span>Full organization access</span> : role.permissions.length ? role.permissions.map((permission) => <span key={permission}>{permission.replace(/_/g, " ")}</span>) : <span>No permissions</span>}</div></div>
+            <div className="org-role-actions"><button onClick={() => onEdit(role)}>Edit role</button><button disabled={role.system} onClick={() => onDelete(role)}>Delete</button></div>
+          </div>
+        ))}
       </div>
-    );
-  }
+    </>
+  );
+}
+
+function InvitationsPage({ invitations, roles, onInvite, onCopy, onEmail, onCancel }) {
+  return (
+    <>
+      <PageHeading eyebrow="TEAM ONBOARDING" title="Invitations" description="Review and manage invitations prepared for your organization." action={<button className="org-btn org-btn-primary" onClick={onInvite}>＋ New invitation</button>} />
+      <section className="org-card org-page-card">
+        <CardHeader title="Invitation history" subtitle="Track your pending and cancelled invitations" />
+        {!invitations.length ? <EmptyState icon="✉" title="No invitations yet" description="Create an invitation to get started." /> : (
+          <div className="org-invitation-list">
+            {invitations.map((item) => (
+              <div className="org-invitation-row" key={item.id}>
+                <div className="org-member-cell"><div className="org-avatar">{getInitials(item.name)}</div><div><strong>{item.name}</strong><small>{item.email}</small></div></div>
+                <span>{roles.find((role) => role.id === item.role)?.name || item.role}</span>
+                <div className="org-code"><strong>{item.code}</strong><button onClick={() => onCopy(item.code)}>Copy</button></div>
+                <StatusBadge status={item.status} />
+                {item.status === "pending" && <div className="org-invitation-actions"><button onClick={() => onEmail(item)}>Email</button><button onClick={() => onCancel(item.id)}>Cancel</button></div>}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+function OrganizationPage({ organization, tenant, organizationName, tenantId }) {
+  const fields = [
+    ["Company name", organizationName],
+    ["Industry", organization?.industry],
+    ["Company size", organization?.company_size || tenant?.company_size],
+    ["Website", organization?.website],
+    ["Contact email", organization?.contact_email || organization?.email],
+    ["Phone", organization?.phone],
+    ["Address", organization?.address],
+    ["Tenant ID", tenantId],
+    ["Workspace slug", tenant?.slug],
+    ["Status", tenant?.status],
+  ];
+
+  return (
+    <>
+      <PageHeading eyebrow="COMPANY PROFILE" title="Organization" description="View the information associated with your registered company." />
+      <section className="org-card org-page-card">
+        <div className="org-company-heading"><div className="org-company-avatar">{getInitials(organizationName)}</div><div><h2>{organizationName}</h2><p>TenantOS organization workspace</p></div><StatusBadge status={tenant?.status || "active"} /></div>
+        <div className="org-info-grid">{fields.map(([label, value]) => <div className="org-info-item" key={label}><span>{label}</span><strong>{value || "Not available"}</strong></div>)}</div>
+        <p className="org-muted-note">This page displays information returned by your backend. Editing requires an organization update API.</p>
+      </section>
+    </>
+  );
+}
+
+function ActivityPage({ activities }) {
+  return <><PageHeading eyebrow="WORKSPACE HISTORY" title="Activity logs" description="Review recent events in your organization." /><section className="org-card org-page-card"><ActivityList activities={activities} /></section></>;
+}
+
+function ActivityList({ activities }) {
+  if (!activities.length) return <EmptyState icon="◷" title="No activity recorded" description="Workspace events will appear here when available." />;
 
   return (
     <div className="org-activity-list">
-      {activities.map((activity, index) => (
-        <div
-          className="org-activity-item"
-          key={activity._id || activity.id || activity.uuid || index}
-        >
-          <div className="org-activity-dot" />
-          <div>
-            <strong>
-              {activity.action ||
-                activity.event ||
-                activity.description ||
-                "Organization activity"}
-            </strong>
-            <span>
-              {activity.created_at || activity.createdAt
-                ? new Date(
-                    activity.created_at || activity.createdAt
-                  ).toLocaleString()
-                : "Date unavailable"}
-            </span>
-          </div>
-        </div>
-      ))}
+      {activities.map((activity, index) => {
+        const date = activity.created_at || activity.createdAt;
+        return <div className="org-activity-item" key={activity._id || activity.id || index}><i /><div><strong>{activity.action || activity.event || activity.description || "Workspace activity"}</strong><span>{date ? new Date(date).toLocaleString() : "Date unavailable"}</span></div></div>;
+      })}
     </div>
   );
+}
+
+function BillingPage({ tenant }) {
+  return (
+    <>
+      <PageHeading eyebrow="PLAN & BILLING" title="Subscription" description="Review your current organization subscription." />
+      <section className="org-card org-page-card">
+        <div className="org-subscription">
+          <span className="org-eyebrow">CURRENT PLAN</span>
+          <h2>{tenant?.plan_name || tenant?.plan || "Free plan"}</h2>
+          <StatusBadge status={tenant?.subscription_status || "Not configured"} />
+          <p>Connect your billing backend to enable plan upgrades, payment history, invoices, and subscription management.</p>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function BrandingPage({ branding, updateBranding, uploadLogo, saveBranding, resetBranding }) {
+  return (
+    <>
+      <PageHeading eyebrow="PERSONALIZE YOUR WORKSPACE" title="Branding studio" description="Set up your company's visual identity." />
+      <div className="org-branding-grid">
+        <section className="org-card org-page-card">
+          <CardHeader title="Brand identity" subtitle="Customize your workspace appearance" />
+          <FormField label="Company display name"><input value={branding.companyName} onChange={(e) => updateBranding("companyName", e.target.value)} placeholder="Your company name" /></FormField>
+          <FormField label="Organization logo">
+            <label className="org-logo-upload">{branding.logo ? <img src={branding.logo} alt="Logo preview" /> : <span>＋</span>}<div><strong>Choose a logo</strong><small>PNG, JPG or SVG · Maximum 2 MB</small></div><input type="file" accept="image/*" onChange={uploadLogo} /></label>
+          </FormField>
+          <div className="org-color-grid">
+            <FormField label="Primary color"><input type="color" value={branding.primary} onChange={(e) => updateBranding("primary", e.target.value)} /></FormField>
+            <FormField label="Secondary color"><input type="color" value={branding.secondary} onChange={(e) => updateBranding("secondary", e.target.value)} /></FormField>
+          </div>
+          <div className="org-modal-actions"><button className="org-btn org-btn-light" onClick={resetBranding}>Reset</button><button className="org-btn org-btn-primary" onClick={saveBranding}>Save branding</button></div>
+        </section>
+        <section className="org-card org-page-card">
+          <CardHeader title="Live preview" subtitle="Preview your workspace identity" />
+          <div className="org-brand-preview">
+            <div className="org-preview-header"><div>{branding.logo ? <img src={branding.logo} alt="" /> : "T"}</div><strong>{branding.companyName || "Your platform"}</strong><span>Workspace</span></div>
+            <div className="org-preview-body"><span>YOUR BUSINESS WORKSPACE</span><h2>Everything your team needs.</h2><p>A workspace designed around your organization.</p><button style={{ background: branding.primary }}>Open workspace →</button><div className="org-preview-gradient" style={{ background: `linear-gradient(110deg, ${branding.primary}, ${branding.secondary})` }} /></div>
+          </div>
+          <p className="org-muted-note">This preview is stored locally in your browser. A backend branding API is required to apply it to every organization member.</p>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function SettingsPage({ user, userName, organizationName, tenant, onLogout }) {
+  return (
+    <>
+      <PageHeading eyebrow="ACCOUNT CONFIGURATION" title="Settings" description="Review your account and workspace information." />
+      <section className="org-card org-page-card">
+        <div className="org-info-grid">
+          <div className="org-info-item"><span>Account name</span><strong>{userName}</strong></div>
+          <div className="org-info-item"><span>Email address</span><strong>{user?.email || "Not available"}</strong></div>
+          <div className="org-info-item"><span>Account role</span><strong>{user?.role || "Organization owner"}</strong></div>
+          <div className="org-info-item"><span>Organization</span><strong>{organizationName}</strong></div>
+          <div className="org-info-item"><span>Workspace slug</span><strong>{tenant?.slug || "Not available"}</strong></div>
+          <div className="org-info-item"><span>Tenant status</span><strong>{tenant?.status || "Active"}</strong></div>
+        </div>
+        <div className="org-danger-zone"><div><h3>Sign out of TenantOS</h3><p>End your current authenticated session.</p></div><button onClick={onLogout}>Sign out</button></div>
+      </section>
+    </>
+  );
+}
+
+function StatusBadge({ status }) {
+  const value = String(status || "unknown").toLowerCase();
+  const type = value === "active" || value === "accepted" ? "success" : value === "pending" || value === "invited" ? "warning" : "neutral";
+  return <span className={`org-status ${type}`}>{status || "Unknown"}</span>;
+}
+
+function FormField({ label, children }) {
+  return <label className="org-form-field"><span>{label}</span>{children}</label>;
+}
+
+function Modal({ title, eyebrow, onClose, children }) {
+  return (
+    <div className="org-modal-overlay" onMouseDown={onClose}>
+      <section className="org-modal" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="org-modal-heading"><div><span className="org-eyebrow">{eyebrow}</span><h2>{title}</h2></div><button onClick={onClose}>×</button></div>
+        {children}
+      </section>
+    </div>
+  );
+}
+
+function EmptyState({ icon, title, description }) {
+  return <div className="org-empty-state"><span>{icon}</span><strong>{title}</strong><p>{description}</p></div>;
 }
 
 export default OrganizationDashboard;

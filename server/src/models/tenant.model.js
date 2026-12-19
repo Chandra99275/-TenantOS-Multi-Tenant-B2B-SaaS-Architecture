@@ -9,6 +9,15 @@ const tenantSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // Normalized company name for case-insensitive uniqueness.
+    normalizedName: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+
     slug: {
       type: String,
       required: true,
@@ -16,6 +25,15 @@ const tenantSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
       match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    },
+
+    // Each company gets its own MongoDB database.
+    databaseName: {
+      type: String,
+      required: true,
+      unique: true,
+      immutable: true,
+      trim: true,
     },
 
     domain: {

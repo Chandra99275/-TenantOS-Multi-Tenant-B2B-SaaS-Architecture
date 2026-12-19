@@ -17,7 +17,18 @@ const COMPANY_SIZES = [
 ];
 
 // ============================================
-// NORMALIZE COMPANY SLUG
+// NORMALIZE COMPANY NAME
+// ============================================
+
+const normalizeCompanyName = (value) => {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+};
+
+// ============================================
+// GENERATE COMPANY SLUG
 // ============================================
 
 const generateSlug = (value) => {
@@ -26,6 +37,18 @@ const generateSlug = (value) => {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+};
+
+// ============================================
+// GENERATE DATABASE NAME FROM COMPANY NAME
+// ============================================
+
+const generateDatabaseName = (value) => {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
 };
 
 // ============================================
@@ -87,6 +110,7 @@ const formatTenant = (tenant) => {
 
 export const register = async (req, res, next) => {
   let createdTenant = null;
+  let createdUser = null;
 
   try {
     const {
@@ -101,6 +125,10 @@ export const register = async (req, res, next) => {
       memberCount,
     } = req.body;
 
+    // ----------------------------------------
+    // NORMALIZE INPUT
+    // ----------------------------------------
+
     const normalizedUsername = String(
       username || name || ""
     ).trim();
@@ -109,12 +137,19 @@ export const register = async (req, res, next) => {
       companyName || tenantName || ""
     ).trim();
 
+    const normalizedCompanyKey =
+      normalizeCompanyName(normalizedCompanyName);
+
     const normalizedEmail = String(email || "")
       .trim()
       .toLowerCase();
 
     const normalizedSlug = generateSlug(
       tenantSlug || normalizedCompanyName
+    );
+
+    const databaseName = generateDatabaseName(
+      normalizedCompanyName
     );
 
     const normalizedCompanySize = String(
@@ -126,7 +161,7 @@ export const register = async (req, res, next) => {
     const normalizedMemberCount = Number(memberCount);
 
     // ----------------------------------------
-    // VALIDATION
+    // REQUIRED FIELD VALIDATION
     // ----------------------------------------
 
     if (
@@ -156,6 +191,13 @@ export const register = async (req, res, next) => {
       });
     }
 
+    if (normalizedCompanyName.length < 2) {
+      return res.status(400).json({
+        success: false,
+        message: "Company name must contain at least 2 characters.",
+      });
+    }
+
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       return res.status(400).json({
         success: false,
@@ -163,17 +205,21 @@ export const register = async (req, res, next) => {
       });
     }
 
-    if (password.length < 8) {
+    if (
+      typeof password !== "string" ||
+      password.length < 8
+    ) {
       return res.status(400).json({
         success: false,
         message: "Password must contain at least 8 characters.",
       });
     }
 
-    if (!normalizedSlug) {
+    if (!normalizedSlug || !databaseName) {
       return res.status(400).json({
         success: false,
-        message: "Please enter a valid company name.",
+        message:
+          "Company name must contain valid English letters or numbers.",
       });
     }
 
@@ -195,18 +241,66 @@ export const register = async (req, res, next) => {
     }
 
     // ----------------------------------------
-    // CHECK COMPANY SLUG
+    // CHECK DUPLICATE COMPANY NAME
     // ----------------------------------------
 
-    const existingTenant = await Tenant.findOne({
-      slug: normalizedSlug,
+    const existingCompany = await Tenant.findOne({
+      normalizedName: normalizedCompanyKey,
     }).lean();
 
-    if (existingTenant) {
+    if (existingCompany) {
       return res.status(409).json({
         success: false,
         message:
-          "This company workspace name is already registered. Please use a different company name.",
+          "This company name is already registered. Please use another company name.",
+      });
+    }
+
+    // ----------------------------------------
+    // CHECK DUPLICATE COMPANY SLUG
+    // ----------------------------------------
+
+    const existingSlug = await Tenant.findOne({
+      slug: normalizedSlug,
+    }).lean();
+
+    if (existingSlug) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "This company workspace name is already registered.",
+      });
+    }
+
+    // ----------------------------------------
+    // CHECK DUPLICATE DATABASE NAME
+    // ----------------------------------------
+
+    const existingDatabase = await Tenant.findOne({
+      databaseName,
+    }).lean();
+
+    if (existingDatabase) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "A company database with this generated name already exists. Please use a different company name.",
+      });
+    }
+
+    // ----------------------------------------
+    // CHECK GLOBAL EMAIL UNIQUENESS
+    // ----------------------------------------
+
+    const existingEmail = await User.findOne({
+      email: normalizedEmail,
+    }).lean();
+
+    if (existingEmail) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "This email address is already registered. Please use another email address.",
       });
     }
 
@@ -220,12 +314,14 @@ export const register = async (req, res, next) => {
     );
 
     // ----------------------------------------
-    // CREATE NEW COMPANY / TENANT
+    // CREATE COMPANY TENANT
     // ----------------------------------------
 
     createdTenant = await Tenant.create({
       name: normalizedCompanyName,
+      normalizedName: normalizedCompanyKey,
       slug: normalizedSlug,
+      databaseName,
       company_size: normalizedCompanySize,
       member_count: normalizedMemberCount,
       status: "ACTIVE",
@@ -234,10 +330,10 @@ export const register = async (req, res, next) => {
     const tenantId = createdTenant._id.toString();
 
     // ----------------------------------------
-    // CREATE COMPANY ADMIN
+    // CREATE ORGANIZATION ADMIN
     // ----------------------------------------
 
-    const user = await User.create({
+    createdUser = await User.create({
       tenant_id: tenantId,
       username: normalizedUsername,
       first_name: normalizedUsername,
@@ -248,18 +344,43 @@ export const register = async (req, res, next) => {
       status: "ACTIVE",
     });
 
-    const token = generateToken(user);
+    // ----------------------------------------
+    // GENERATE TOKEN
+    // ----------------------------------------
+
+    const token = generateToken(createdUser);
+
+    // ----------------------------------------
+    // SUCCESS RESPONSE
+    // ----------------------------------------
 
     return res.status(201).json({
       success: true,
       message: "Company registration successful.",
       data: {
-        user: formatUser(user),
+        user: formatUser(createdUser),
         tenant: formatTenant(createdTenant),
         token,
       },
     });
   } catch (error) {
+    // ----------------------------------------
+    // CLEANUP IF REGISTRATION FAILS
+    // ----------------------------------------
+
+    if (createdUser) {
+      try {
+        await User.deleteOne({
+          _id: createdUser._id,
+        });
+      } catch (cleanupError) {
+        console.error(
+          "User cleanup failed:",
+          cleanupError.message
+        );
+      }
+    }
+
     if (createdTenant) {
       try {
         await Tenant.deleteOne({
@@ -273,16 +394,44 @@ export const register = async (req, res, next) => {
       }
     }
 
+    // ----------------------------------------
+    // HANDLE DUPLICATE KEY ERRORS
+    // ----------------------------------------
+
     if (error.code === 11000) {
       const duplicateField = Object.keys(
         error.keyPattern || {}
       )[0];
 
+      if (duplicateField === "normalizedName") {
+        return res.status(409).json({
+          success: false,
+          message:
+            "This company name is already registered.",
+        });
+      }
+
+      if (duplicateField === "databaseName") {
+        return res.status(409).json({
+          success: false,
+          message:
+            "A database with this company name already exists.",
+        });
+      }
+
       if (duplicateField === "slug") {
         return res.status(409).json({
           success: false,
           message:
-            "This company workspace already exists. Please choose another company name.",
+            "This company workspace already exists.",
+        });
+      }
+
+      if (duplicateField === "email") {
+        return res.status(409).json({
+          success: false,
+          message:
+            "This email address is already registered.",
         });
       }
 
@@ -293,22 +442,14 @@ export const register = async (req, res, next) => {
             "This username is already registered in this company.",
         });
       }
-
-      if (duplicateField === "email") {
-        return res.status(409).json({
-          success: false,
-          message:
-            "This email is already registered in this company.",
-        });
-      }
     }
 
-    next(error);
+    return next(error);
   }
 };
 
 // ============================================
-// COMPANY LOGIN - EMAIL AND PASSWORD ONLY
+// COMPANY LOGIN - EMAIL AND PASSWORD
 // ============================================
 
 export const login = async (req, res, next) => {
@@ -318,10 +459,6 @@ export const login = async (req, res, next) => {
     const normalizedEmail = String(email || "")
       .trim()
       .toLowerCase();
-
-    // ----------------------------------------
-    // VALIDATION
-    // ----------------------------------------
 
     if (!normalizedEmail || !password) {
       return res.status(400).json({
@@ -337,84 +474,41 @@ export const login = async (req, res, next) => {
       });
     }
 
-    // ----------------------------------------
-    // FIND USERS BY EMAIL ACROSS TENANTS
-    // ----------------------------------------
-
-    const users = await User.find({
+    // Email is globally unique in the master User collection.
+    const user = await User.findOne({
       email: normalizedEmail,
     }).select("+password_hash");
 
-    if (!users.length) {
+    if (!user || user.status !== "ACTIVE") {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password.",
       });
     }
 
-    // ----------------------------------------
-    // VERIFY PASSWORD AND ACTIVE TENANT
-    // ----------------------------------------
+    const validPassword = await bcrypt.compare(
+      password,
+      user.password_hash
+    );
 
-    const matchingAccounts = [];
-
-    for (const user of users) {
-      if (user.status !== "ACTIVE") {
-        continue;
-      }
-
-      const validPassword = await bcrypt.compare(
-        password,
-        user.password_hash
-      );
-
-      if (!validPassword) {
-        continue;
-      }
-
-      const tenant = await Tenant.findOne({
-        _id: user.tenant_id,
-        status: "ACTIVE",
-      });
-
-      if (!tenant) {
-        continue;
-      }
-
-      matchingAccounts.push({
-        user,
-        tenant,
-      });
-    }
-
-    // ----------------------------------------
-    // INVALID CREDENTIALS
-    // ----------------------------------------
-
-    if (matchingAccounts.length === 0) {
+    if (!validPassword) {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password.",
       });
     }
 
-    // ----------------------------------------
-    // MULTIPLE MATCHING WORKSPACES
-    // ----------------------------------------
+    const tenant = await Tenant.findOne({
+      _id: user.tenant_id,
+      status: "ACTIVE",
+    });
 
-    if (matchingAccounts.length > 1) {
-      return res.status(409).json({
+    if (!tenant) {
+      return res.status(403).json({
         success: false,
-        message:
-          "This email and password match multiple company workspaces. Workspace selection is required.",
+        message: "Company workspace is unavailable.",
       });
     }
-
-    // ----------------------------------------
-    // AUTHENTICATED ACCOUNT
-    // ----------------------------------------
-
-    const { user, tenant } = matchingAccounts[0];
 
     const token = generateToken(user);
 
@@ -428,7 +522,7 @@ export const login = async (req, res, next) => {
       },
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
@@ -489,7 +583,7 @@ export const getMe = async (req, res, next) => {
       },
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
