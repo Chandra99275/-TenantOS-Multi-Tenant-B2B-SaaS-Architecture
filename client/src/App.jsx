@@ -11,6 +11,9 @@ import {
 import LandingPage from "./pages/LandingPage";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import AdminRegister from "./pages/AdminRegister";
+import ManagerRegister from "./pages/ManagerRegister";
+import EmployeeRegister from "./pages/EmployeeRegister";
 
 // Dashboard pages
 import OrganizationDashboard from "./pages/OrganizationDashboard";
@@ -133,18 +136,32 @@ function App() {
           path="/register"
           element={<Register />}
         />
+        <Route
+          path="/register/admin"
+          element={<AdminRegister />}
+        />
+        <Route
+          path="/register/manager"
+          element={<ManagerRegister />}
+        />
+        <Route
+          path="/register/employee"
+          element={<EmployeeRegister />}
+        />
 
-        {/* ORGANIZATION OWNER DASHBOARD */}
+        {/* ADMIN & MANAGER DASHBOARD */}
         <Route
           path="/organization/dashboard"
           element={
             <ProtectedRoute
               allowedRoles={[
+                "admin",
+                "manager",
                 "organization_admin",
                 "org_admin",
                 "organization_owner",
                 "owner",
-                "admin",
+                "super_admin",
               ]}
             >
               <OrganizationDashboard />

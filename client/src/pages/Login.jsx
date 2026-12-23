@@ -74,31 +74,48 @@ function getUserRoles(user) {
 }
 
 function getDashboard(role, selectedType, backendRedirect) {
-  const ownerRoles = [
+  const adminRoles = [
+    "admin",
     "organization_admin",
     "org_admin",
     "organization_owner",
     "owner",
-    "admin",
+    "super_admin",
   ];
+
+  const managerRoles = ["manager"];
 
   const employeeRoles = [
     "employee",
     "requester",
   ];
 
-  const isOwner = role.some((item) =>
-    ownerRoles.includes(item)
+  const isAdmin = role.some((item) =>
+    adminRoles.includes(item)
+  );
+
+  const isManager = role.some((item) =>
+    managerRoles.includes(item)
   );
 
   const isEmployee = role.some((item) =>
     employeeRoles.includes(item)
   );
 
-  if (selectedType === "owner") {
-    if (!isOwner) {
+  if (selectedType === "admin") {
+    if (!isAdmin) {
       throw new Error(
-        "This account does not have organization owner access. Please select Employee or use an organization owner account."
+        "This account does not have Admin access. Please select Manager or Employee, or use an Admin account."
+      );
+    }
+
+    return "/organization/dashboard";
+  }
+
+  if (selectedType === "manager") {
+    if (!isManager && !isAdmin) {
+      throw new Error(
+        "This account does not have Manager access. Please select Employee or use a Manager account."
       );
     }
 
@@ -106,9 +123,9 @@ function getDashboard(role, selectedType, backendRedirect) {
   }
 
   if (selectedType === "employee") {
-    if (!isEmployee) {
+    if (!isEmployee && !isManager && !isAdmin) {
       throw new Error(
-        "This account does not have employee access. Please select Organization Owner or use an employee account."
+        "This account does not have Employee access. Please use a valid account."
       );
     }
 
@@ -116,7 +133,7 @@ function getDashboard(role, selectedType, backendRedirect) {
   }
 
   // A backend-provided redirect is used only if its role is supported.
-  if (isOwner) return "/organization/dashboard";
+  if (isAdmin || isManager) return "/organization/dashboard";
   if (isEmployee) return "/employee/dashboard";
 
   if (
@@ -135,7 +152,7 @@ function getDashboard(role, selectedType, backendRedirect) {
 export default function Login({ onAuthSuccess }) {
   const navigate = useNavigate();
 
-  const [accountType, setAccountType] = useState("owner");
+  const [accountType, setAccountType] = useState("admin");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -383,11 +400,11 @@ export default function Login({ onAuthSuccess }) {
             <button
               type="button"
               className={`login-account-card ${
-                accountType === "owner" ? "selected" : ""
+                accountType === "admin" ? "selected" : ""
               }`}
-              onClick={() => handleAccountChange("owner")}
+              onClick={() => handleAccountChange("admin")}
               disabled={loading}
-              aria-pressed={accountType === "owner"}
+              aria-pressed={accountType === "admin"}
             >
               <div className="login-account-icon">
                 <svg
@@ -407,12 +424,49 @@ export default function Login({ onAuthSuccess }) {
               </div>
 
               <div className="login-account-info">
-                <strong>Organization Owner</strong>
+                <strong>Admin</strong>
                 <span>Manage your organization</span>
               </div>
 
               <span className="login-account-radio">
-                {accountType === "owner" && (
+                {accountType === "admin" && (
+                  <span />
+                )}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`login-account-card ${
+                accountType === "manager" ? "selected" : ""
+              }`}
+              onClick={() => handleAccountChange("manager")}
+              disabled={loading}
+              aria-pressed={accountType === "manager"}
+            >
+              <div className="login-account-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              </div>
+
+              <div className="login-account-info">
+                <strong>Manager</strong>
+                <span>Manage your team</span>
+              </div>
+
+              <span className="login-account-radio">
+                {accountType === "manager" && (
                   <span />
                 )}
               </span>
@@ -532,9 +586,11 @@ export default function Login({ onAuthSuccess }) {
             >
               {loading
                 ? "Authenticating..."
-                : accountType === "owner"
-                  ? "Sign in as Organization Owner"
-                  : "Sign in as Employee"}
+                : accountType === "admin"
+                  ? "Sign in as Admin"
+                  : accountType === "manager"
+                    ? "Sign in as Manager"
+                    : "Sign in as Employee"}
 
               {!loading && <span>→</span>}
             </button>

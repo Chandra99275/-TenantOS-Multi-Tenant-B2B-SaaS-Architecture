@@ -1,235 +1,51 @@
-
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ShieldCheck, Users, UserCheck, ArrowLeft } from "lucide-react";
 import "./Register.css";
 
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1"
-).replace(/\/+$/, "");
-
-const COMPANY_SIZES = [
-  { value: "startup", label: "Startup (1–10 employees)" },
-  { value: "small", label: "Small (11–50 employees)" },
-  { value: "medium", label: "Medium (51–200 employees)" },
-  { value: "large", label: "Large (201–1000 employees)" },
-  { value: "enterprise", label: "Enterprise (1000+ employees)" },
+const ROLES = [
+  {
+    id: "admin",
+    title: "Admin",
+    description:
+      "Register a new organization and manage your company workspace.",
+    icon: ShieldCheck,
+    route: "/register/admin",
+  },
+  {
+    id: "manager",
+    title: "Manager",
+    description:
+      "Coordinate teams and oversee department workflows.",
+    icon: Users,
+    route: "/register/manager",
+  },
+  {
+    id: "employee",
+    title: "Employee",
+    description:
+      "Access your organization workspace and collaborate with your team.",
+    icon: UserCheck,
+    route: "/register/employee",
+  },
 ];
 
-const createSlug = (value) =>
-  value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-
-async function apiRequest(endpoint, payload) {
-  let response;
-
-  try {
-    response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      credentials: "include",
-      body: JSON.stringify(payload),
-    });
-  } catch {
-    throw new Error(
-      `Cannot connect to TenantOS backend at ${API_BASE_URL}. Make sure your backend is running.`
-    );
-  }
-
-  const result = await response.json().catch(() => ({}));
-
-  if (!response.ok || result.success === false) {
-    throw new Error(
-      result.message ||
-        result.error ||
-        result.errors?.[0]?.message ||
-        `Request failed (${response.status})`
-    );
-  }
-
-  return result.data ?? result;
-}
-
-export default function Register({ onAuthSuccess }) {
+export default function Register() {
   const navigate = useNavigate();
+  const [selectedRole, setSelectedRole] = useState("admin");
 
-  const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-
-  const [form, setForm] = useState({
-    username: "",
-    email: "",
-    companyName: "",
-    password: "",
-    companySize: "",
-    memberCount: "",
-  });
-
-  const handleChange = (event) => {
-    const { name, value } = event.target;
-
-    setForm((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-
-    setError("");
-    setSuccess("");
-  };
-
-  // Save authenticated session
-  const saveSession = (data) => {
-    const token =
-      data?.accessToken ||
-      data?.access_token ||
-      data?.token;
-
-    const user = data?.user;
-    const tenant = data?.tenant;
-
-    if (!token) {
-      throw new Error(
-        "Backend did not return an authentication token. Check your registration API response."
-      );
-    }
-
-    localStorage.removeItem("token");
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("authToken");
-    localStorage.removeItem("user");
-    localStorage.removeItem("tenant");
-
-    localStorage.setItem("token", token);
-    localStorage.setItem("accessToken", token);
-    localStorage.setItem("authToken", token);
-
-    if (user) {
-      localStorage.setItem("user", JSON.stringify(user));
-    }
-
-    if (tenant) {
-      localStorage.setItem("tenant", JSON.stringify(tenant));
-    }
-
-    return { token, user, tenant };
-  };
-
-  // Complete registration
-  const registerCompany = async (event) => {
-    event.preventDefault();
-
-    setError("");
-    setSuccess("");
-    setLoading(true);
-
-    try {
-      const username = form.username.trim();
-      const email = form.email.trim().toLowerCase();
-      const companyName = form.companyName.trim();
-      const password = form.password;
-      const companySize = form.companySize;
-      const memberCount = Number(form.memberCount);
-
-      // Validation
-      if (
-        !username ||
-        !email ||
-        !companyName ||
-        !password ||
-        !companySize ||
-        !form.memberCount
-      ) {
-        throw new Error(
-          "Please complete all company registration fields."
-        );
-      }
-
-      if (password.length < 8) {
-        throw new Error(
-          "Password must contain at least 8 characters."
-        );
-      }
-
-      if (
-        !Number.isInteger(memberCount) ||
-        memberCount < 1 ||
-        memberCount > 100000
-      ) {
-        throw new Error(
-          "Enter a valid number of team members."
-        );
-      }
-
-      const tenantSlug = createSlug(companyName);
-
-      if (!tenantSlug) {
-        throw new Error("Please enter a valid company name.");
-      }
-
-      // Existing backend registration payload
-      const payload = {
-        username,
-        name: username,
-        email,
-        password,
-        companyName,
-        tenantName: companyName,
-        tenantSlug,
-        companySize,
-        memberCount,
-      };
-
-      // Backend API
-      const data = await apiRequest(
-        "/auth/register",
-        payload
-      );
-
-      // Save session
-      const session = saveSession(data);
-
-      if (onAuthSuccess) {
-        await onAuthSuccess({
-          ...data,
-          ...session,
-        });
-      }
-
-      setSuccess("Company registered successfully!");
-
-      // Redirect to organization dashboard
-      navigate("/organization/dashboard", {
-        replace: true,
-        state: {
-          justRegistered: true,
-          tenant: session.tenant,
-        },
-      });
-    } catch (err) {
-      setError(
-        err.message ||
-          "Something went wrong. Please try again."
-      );
-    } finally {
-      setLoading(false);
+  const handleContinue = () => {
+    const role = ROLES.find((item) => item.id === selectedRole);
+    if (role) {
+      navigate(role.route);
     }
   };
 
   return (
     <main className="tenant-auth-page">
-
       {/* LEFT BRAND SECTION */}
-
       <section className="tenant-brand-section">
         <div className="tenant-brand-content">
-
           <div className="tenant-logo">
             <div className="tenant-logo-icon">T</div>
             <span>TenantOS</span>
@@ -253,7 +69,6 @@ export default function Register({ onAuthSuccess }) {
           </div>
 
           <div className="tenant-feature-list">
-
             <div className="tenant-feature">
               <div className="tenant-feature-icon">01</div>
               <div>
@@ -283,247 +98,94 @@ export default function Register({ onAuthSuccess }) {
                 </p>
               </div>
             </div>
-
           </div>
 
           <div className="tenant-brand-footer">
             <span>© 2026 TenantOS</span>
             <span>Built for modern organizations</span>
           </div>
-
         </div>
       </section>
 
-      {/* RIGHT REGISTRATION SECTION */}
-
+      {/* RIGHT ROLE SELECTION SECTION */}
       <section className="tenant-auth-section">
         <div className="tenant-auth-container">
-
           <div className="tenant-mobile-logo">
             <div className="tenant-logo-icon">T</div>
             <span>TenantOS</span>
           </div>
 
+          <button
+            type="button"
+            className="tenant-back-link"
+            onClick={() => navigate("/")}
+          >
+            <ArrowLeft size={16} />
+            Back to Home
+          </button>
+
           <div className="tenant-auth-header">
             <span className="tenant-welcome-label">
-              COMPANY REGISTRATION
+              GET STARTED
             </span>
 
-            <h2>Register your company</h2>
+            <h2>Choose your role</h2>
 
             <p>
-              Create your organization's private workspace on
-              TenantOS.
+              Select how you will be using TenantOS to continue
+              registration.
             </p>
           </div>
 
-          <form
-            onSubmit={registerCompany}
-            className="tenant-auth-form"
+          <div
+            className="tenant-role-cards"
+            role="radiogroup"
+            aria-label="Select your role"
           >
+            {ROLES.map((role) => {
+              const Icon = role.icon;
+              const isSelected = selectedRole === role.id;
 
-            {/* USERNAME */}
-
-            <div className="tenant-form-group">
-              <label htmlFor="username">
-                Username
-              </label>
-
-              <input
-                id="username"
-                name="username"
-                type="text"
-                placeholder="Enter your username"
-                value={form.username}
-                onChange={handleChange}
-                autoComplete="username"
-                maxLength={80}
-                required
-              />
-            </div>
-
-            {/* COMPANY NAME */}
-
-            <div className="tenant-form-group">
-              <label htmlFor="companyName">
-                Company Name
-              </label>
-
-              <input
-                id="companyName"
-                name="companyName"
-                type="text"
-                placeholder="Enter your company name"
-                value={form.companyName}
-                onChange={handleChange}
-                autoComplete="organization"
-                maxLength={150}
-                required
-              />
-
-              {form.companyName.trim() && (
-                <small>
-                  Workspace ID: {createSlug(form.companyName)}
-                </small>
-              )}
-            </div>
-
-            {/* EMAIL */}
-
-            <div className="tenant-form-group">
-              <label htmlFor="email">
-                Email Address
-              </label>
-
-              <input
-                id="email"
-                name="email"
-                type="email"
-                placeholder="name@company.com"
-                value={form.email}
-                onChange={handleChange}
-                autoComplete="email"
-                required
-              />
-            </div>
-
-            {/* COMPANY SIZE */}
-
-            <div className="tenant-form-group">
-              <label htmlFor="companySize">
-                Company Size
-              </label>
-
-              <select
-                id="companySize"
-                name="companySize"
-                value={form.companySize}
-                onChange={handleChange}
-                required
-              >
-                <option value="">
-                  Select company size
-                </option>
-
-                {COMPANY_SIZES.map((size) => (
-                  <option
-                    key={size.value}
-                    value={size.value}
-                  >
-                    {size.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* MEMBER COUNT */}
-
-            <div className="tenant-form-group">
-              <label htmlFor="memberCount">
-                Number of Team Members
-              </label>
-
-              <input
-                id="memberCount"
-                name="memberCount"
-                type="number"
-                min="1"
-                max="100000"
-                placeholder="Example: 25"
-                value={form.memberCount}
-                onChange={handleChange}
-                required
-              />
-
-              <small>
-                How many members will use your company workspace?
-              </small>
-            </div>
-
-            {/* PASSWORD */}
-
-            <div className="tenant-form-group">
-              <label htmlFor="password">
-                Set Password
-              </label>
-
-              <div className="tenant-password-wrapper">
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Create a secure password"
-                  value={form.password}
-                  onChange={handleChange}
-                  autoComplete="new-password"
-                  minLength={8}
-                  required
-                />
-
+              return (
                 <button
+                  key={role.id}
                   type="button"
-                  className="tenant-password-toggle"
-                  onClick={() =>
-                    setShowPassword((value) => !value)
-                  }
-                  aria-label={
-                    showPassword ? "Hide password" : "Show password"
-                  }
+                  role="radio"
+                  aria-checked={isSelected}
+                  className={`tenant-role-card ${
+                    isSelected ? "is-selected" : ""
+                  }`}
+                  onClick={() => setSelectedRole(role.id)}
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  <div className="tenant-role-card-icon">
+                    <Icon size={22} />
+                  </div>
+                  <div className="tenant-role-card-body">
+                    <h3>{role.title}</h3>
+                    <p>{role.description}</p>
+                  </div>
+                  <div className="tenant-role-card-check" aria-hidden="true">
+                    <span />
+                  </div>
                 </button>
-              </div>
+              );
+            })}
+          </div>
 
-              <small>
-                Use at least 8 characters.
-              </small>
-            </div>
-
-            {/* ERROR */}
-
-            {error && (
-              <div
-                className="tenant-message tenant-error"
-                role="alert"
-              >
-                {error}
-              </div>
-            )}
-
-            {/* SUCCESS */}
-
-            {success && (
-              <div
-                className="tenant-message tenant-success"
-                role="status"
-              >
-                {success}
-              </div>
-            )}
-
-            {/* REGISTER BUTTON */}
-
-            <button
-              type="submit"
-              className="tenant-submit-button"
-              disabled={loading}
-            >
-              {loading ? "Please wait..." : "Register Company"}
-
-              {!loading && <span>→</span>}
-            </button>
-
-          </form>
-
-          {/* LOGIN REDIRECT */}
+          <button
+            type="button"
+            className="tenant-submit-button"
+            onClick={handleContinue}
+          >
+            Continue
+            <span>→</span>
+          </button>
 
           <div className="tenant-auth-bottom">
             Already have an account?
-
             <button
               type="button"
               onClick={() => navigate("/login")}
-              disabled={loading}
             >
               Sign in
             </button>
@@ -533,10 +195,8 @@ export default function Register({ onAuthSuccess }) {
             <span>♢</span>
             Secure organization access powered by TenantOS
           </div>
-
         </div>
       </section>
-
     </main>
   );
 }

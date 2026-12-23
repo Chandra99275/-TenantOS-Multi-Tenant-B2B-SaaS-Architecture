@@ -1,6 +1,24 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import "./OrganizationDashboard.css";
+import { AccessDenied } from "../components/AccessDenied";
+import { BillingSection } from "../components/BillingSection";
+import { InviteTeammateModal } from "../components/InviteTeammateModal";
+import { OrgBrandingPage } from "../components/OrgBrandingPage";
+import { RolesMatrixPage } from "../components/RolesMatrixPage";
+import { Surface } from "../components/Surface";
+import {
+  loadPermissions,
+  savePermissions,
+  resetPermissionsStorage,
+  loadCustomRoles,
+  saveCustomRoles,
+} from "../utils/permissions";
+import {
+  loadOrgBranding,
+  saveOrgBranding,
+  resetOrgBranding,
+} from "../utils/branding";
 
 const API_BASE =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1";
@@ -9,11 +27,19 @@ const navigation = [
   { id: "overview", icon: "▦", label: "Overview" },
   { id: "members", icon: "♙", label: "Members" },
   { id: "roles", icon: "♧", label: "Roles & Permissions" },
+  { id: "branding", icon: "◈", label: "Organization Branding" },
   { id: "organization", icon: "▣", label: "Organization" },
   { id: "activity", icon: "◷", label: "Activity Logs" },
   { id: "billing", icon: "◇", label: "Subscription" },
   { id: "settings", icon: "⚙", label: "Settings" },
 ];
+
+const MANAGER_ALLOWED_PAGES = new Set([
+  "overview",
+  "members",
+  "activity",
+  "organization",
+]);
 
 const getToken = () =>
   localStorage.getItem("token") ||
@@ -138,11 +164,21 @@ const getOrganizationName = (organization, tenant, user) =>
   user?.organization?.name ||
   "Your Organization";
 
-const getDisplayRole = (user) =>
-  user?.role ||
-  user?.primaryRole ||
-  user?.primary_role ||
-  "Organization Admin";
+const getDisplayRole = (user) => {
+  const raw = String(
+    user?.role ||
+      user?.primaryRole ||
+      user?.primary_role ||
+      "admin"
+  )
+    .toLowerCase()
+    .trim()
+    .replace(/[\s-]+/g, "_");
+
+  if (raw === "manager") return "Manager";
+  if (raw === "employee" || raw === "requester") return "Employee";
+  return "Admin";
+};
 
 function OrganizationDashboard() {
   const [user] = useState(getStoredUser);
@@ -165,6 +201,29 @@ function OrganizationDashboard() {
   const [tenant, setTenant] = useState(initialData.tenant);
   const [members, setMembers] = useState(initialData.members);
   const [activities, setActivities] = useState(initialData.activities);
+
+  const [permissions, setPermissions] = useState(loadPermissions);
+  const [customRoles, setCustomRoles] = useState(loadCustomRoles);
+  const [branding, setBranding] = useState(() =>
+    loadOrgBranding(initialData.tenant)
+  );
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [pendingInvites, setPendingInvites] = useState([]);
+  const [billingPlan, setBillingPlan] = useState("free");
+  const [demoNotice, setDemoNotice] = useState("");
+
+  const displayRole = getDisplayRole(user);
+  const visibleNavigation = useMemo(() => {
+    if (displayRole === "Manager") {
+      return navigation.filter((item) => MANAGER_ALLOWED_PAGES.has(item.id));
+    }
+    return navigation;
+  }, [displayRole]);
+
+  const notifyDemo = useCallback((msg) => {
+    setDemoNotice(msg);
+    setTimeout(() => setDemoNotice(""), 4000);
+  }, []);
 
   const userName =
     user.first_name ||
@@ -640,7 +699,16 @@ function OrganizationDashboard() {
           <h2>Organization Members</h2>
           <p>View and manage your organization users.</p>
         </div>
-        <span className="org-count">{members.length} Members</span>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <span className="org-count">{members.length} Members</span>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => setShowInviteModal(true)}
+          >
+            + Invite Teammate
+          </button>
+        </div>
       </div>
 
       <div className="org-toolbar">
@@ -818,17 +886,101 @@ function OrganizationDashboard() {
   };
 
   const renderContent = () => {
+    if (displayRole === "Manager" && !MANAGER_ALLOWED_PAGES.has(activePage)) {
+      return <AccessDenied role={displayRole} section={activePage} />;
+    }
+
     switch (activePage) {
       case "members":
-        return renderMembers();
+        return (
+          <>
+            {demoNotice && (
+              <div
+                className="org-alert"
+                style={{ marginBottom: "14px", background: "#eef4ff", color: "#1d4ed8", padding: "10px 14px", borderRadius: "8px" }}
+              >
+                {demoNotice}
+              </div>
+            )}
+            {renderMembers()}
+            {showInviteModal && (
+              <InviteTeammateModal
+                onClose={() => setShowInviteModal(false)}
+                onInvite={(invite) => {
+                  setPendingInvites((prev) => [invite, ...prev]);
+                  setShowInviteModal(false);
+                }}
+                notify={notifyDemo}
+              />
+            )}
+            {pendingInvites.length > 0 && (
+              <Surface style={{ padding: "18px", marginTop: "16px" }}>
+                <h3 style={{ margin: "0 0 10px" }}>
+                  Pending Demo Invitations ({pendingInvites.length})
+                </h3>
+                <ul style={{ margin: 0, paddingLeft: "18px" }}>
+                  {pendingInvites.map((inv) => (
+                    <li key={inv.id}>
+                      {inv.email} — <strong>{inv.role}</strong> ({inv.invitedAt})
+                    </li>
+                  ))}
+                </ul>
+              </Surface>
+            )}
+          </>
+        );
       case "organization":
         return renderOrganization();
       case "activity":
         return renderActivity();
       case "roles":
-        return renderRoles();
+        return (
+          <RolesMatrixPage
+            permissions={permissions}
+            customRoles={customRoles}
+            onSavePermissions={(next) => {
+              setPermissions(next);
+              savePermissions(next);
+            }}
+            onResetPermissions={() => {
+              const reset = resetPermissionsStorage();
+              setPermissions(reset);
+            }}
+            onSaveCustomRoles={(next) => {
+              setCustomRoles(next);
+              saveCustomRoles(next);
+            }}
+            notify={notifyDemo}
+          />
+        );
+      case "branding":
+        return (
+          <OrgBrandingPage
+            tenant={tenant}
+            branding={branding}
+            onSave={(next) => {
+              setBranding(next);
+              saveOrgBranding(tenant, next);
+            }}
+            onReset={() => {
+              const reset = resetOrgBranding(tenant);
+              setBranding(reset);
+            }}
+            notify={notifyDemo}
+          />
+        );
       case "billing":
-        return renderBilling();
+        return (
+          <BillingSection
+            currentPlan={billingPlan}
+            onSelectPlan={(planId) => {
+              setBillingPlan(planId);
+              notifyDemo(`Demo plan switched to ${planId.toUpperCase()}`);
+            }}
+            memberCount={members.length}
+            notify={notifyDemo}
+          />
+        );
       case "settings":
         return renderSettings();
       default:
@@ -876,7 +1028,7 @@ function OrganizationDashboard() {
         <nav className="org-navigation">
           <span className="org-nav-heading">MENU</span>
 
-          {navigation.map((item) => (
+          {visibleNavigation.map((item) => (
             <button
               key={item.id}
               className={`org-nav-item ${
