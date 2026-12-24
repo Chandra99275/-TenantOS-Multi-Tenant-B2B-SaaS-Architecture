@@ -1,822 +1,1100 @@
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  LayoutDashboard, Users, Shield, Mail, Building2, Activity,
+  Palette, CreditCard, Settings, Menu, X, Search, RefreshCw,
+  Plus, Pencil, Trash2, Send, Clock, CheckCircle, AlertCircle,
+  LogOut, Eye, EyeOff, Copy, ChevronRight, UserPlus
+} from "lucide-react";
 import "./OrganizationDashboard.css";
 
-const API_BASE =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1";
+const API = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1"
+).replace(/\/$/, "");
 
-const DEFAULT_ROLES = [
-  { id: "owner", name: "Organization Owner", description: "Full organization access", permissions: ["all"], color: "#7957e8", members: 1, system: true },
-  { id: "admin", name: "Administrator", description: "Manage organization operations", permissions: ["members", "roles", "organization", "activity"], color: "#3975ed", members: 0, system: true },
-  { id: "manager", name: "Manager", description: "Manage teams and employees", permissions: ["members", "activity"], color: "#0891b2", members: 0, system: false },
-  { id: "finance", name: "Finance", description: "Manage financial operations", permissions: ["billing", "reports"], color: "#059669", members: 0, system: false },
-  { id: "employee", name: "Employee", description: "Access assigned workspace features", permissions: ["profile"], color: "#d97706", members: 0, system: false },
+const getToken = () =>
+  localStorage.getItem("accessToken") ||
+  localStorage.getItem("token") ||
+  localStorage.getItem("authToken");
+
+async function api(path, options = {}) {
+  const token = getToken();
+  const response = await fetch(`${API}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers
+    },
+    credentials: "include"
+  });
+
+  const result = await response.json().catch(() => ({}));
+
+  if (!response.ok || result.success === false) {
+    throw new Error(
+      result.message || result.error || `Request failed (${response.status})`
+    );
+  }
+
+  return result;
+}
+
+const unwrap = (result, key) =>
+  result?.data?.[key] ?? result?.[key] ?? result?.data ?? [];
+
+const DEFAULT_NAV = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "members", label: "Members", icon: Users },
+  { id: "roles", label: "Roles & Permissions", icon: Shield },
+  { id: "invitations", label: "Invitations", icon: Mail },
+  { id: "organization", label: "Organization", icon: Building2 },
+  { id: "email", label: "Email Settings", icon: Send },
+  { id: "activity", label: "Audit Logs", icon: Activity },
+  { id: "branding", label: "Branding", icon: Palette },
+  { id: "billing", label: "Billing", icon: CreditCard },
+  { id: "settings", label: "Settings", icon: Settings }
 ];
 
 const PERMISSIONS = [
-  { id: "members", label: "Manage employees", group: "Organization" },
-  { id: "roles", label: "Manage roles", group: "Organization" },
-  { id: "organization", label: "Edit organization", group: "Organization" },
-  { id: "activity", label: "View activity logs", group: "Organization" },
-  { id: "billing", label: "Manage billing", group: "Finance" },
-  { id: "reports", label: "View reports", group: "Finance" },
-  { id: "profile", label: "Access personal profile", group: "General" },
+  "profile", "members:read", "members:create", "members:update",
+  "members:delete", "roles:read", "roles:manage",
+  "invitations:read", "invitations:manage",
+  "organization:read", "organization:update",
+  "reports:read", "billing:read", "settings:manage"
 ];
 
-const NAVIGATION = [
-  { section: "WORKSPACE", items: [
-    { id: "overview", icon: "◫", label: "Overview" },
-    { id: "members", icon: "♙", label: "Employees" },
-    { id: "roles", icon: "♧", label: "Roles & permissions" },
-    { id: "invitations", icon: "✉", label: "Invitations" },
-  ]},
-  { section: "MANAGEMENT", items: [
-    { id: "organization", icon: "▣", label: "Organization" },
-    { id: "activity", icon: "◷", label: "Activity logs" },
-    { id: "billing", icon: "◇", label: "Subscription" },
-    { id: "branding", icon: "✦", label: "Branding studio" },
-  ]},
-  { section: "PREFERENCES", items: [
-    { id: "settings", icon: "⚙", label: "Settings" },
-  ]},
-];
-
-const readStorage = (...keys) => {
-  for (const key of keys) {
-    try {
-      const value = localStorage.getItem(key);
-      if (value) return JSON.parse(value);
-    } catch {}
-  }
-  return {};
+const EMPTY_ORG = {
+  name: "", industry: "", company_size: "", website: "",
+  contact_email: "", phone: "", address: "", status: "ACTIVE"
 };
 
-const getToken = () =>
-  localStorage.getItem("token") ||
-  localStorage.getItem("accessToken") ||
-  localStorage.getItem("authToken");
-
-const getInitials = (name = "") =>
-  String(name).trim().split(/\s+/).filter(Boolean).slice(0, 2)
-    .map((part) => part[0].toUpperCase()).join("") || "U";
-
-const getUserName = (user) =>
-  user?.first_name || user?.firstName || user?.username ||
-  user?.name || user?.email?.split("@")[0] || "Administrator";
-
-const getOrgName = (organization, tenant, user) =>
-  organization?.name || organization?.companyName ||
-  organization?.company_name || tenant?.name ||
-  tenant?.companyName || user?.organization_name ||
-  user?.organizationName || "Your Organization";
-
-const unwrap = (response) => response?.data?.data ?? response?.data ?? response;
-
-const getObject = (response) => {
-  const data = unwrap(response);
-  if (Array.isArray(data)) return data[0] || {};
-  return data?.organization || data?.tenant || data?.user || data || {};
+const EMPTY_EMAIL = {
+  provider: "gmail", senderName: "", senderEmail: "",
+  smtpHost: "smtp.gmail.com", smtpPort: 587,
+  smtpSecure: false, smtpUsername: "", smtpPassword: ""
 };
 
-const getList = (response) => {
-  const data = unwrap(response);
-  if (Array.isArray(data)) return data;
-  return data?.users || data?.members || data?.items ||
-    data?.logs || data?.activities || [];
-};
+function Field({ label, children }) {
+  return (
+    <label className="od-field">
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
 
-const initialBranding = () => {
-  try {
-    return {
-      primary: "#4169e1",
-      secondary: "#14b8a6",
-      logo: "",
-      companyName: "",
-      ...JSON.parse(localStorage.getItem("tenantos_branding") || "{}"),
-    };
-  } catch {
-    return { primary: "#4169e1", secondary: "#14b8a6", logo: "", companyName: "" };
-  }
-};
+function Input({ label, ...props }) {
+  return (
+    <Field label={label}>
+      <input {...props} />
+    </Field>
+  );
+}
 
-function OrganizationDashboard() {
-  const user = useMemo(() => readStorage("user", "currentUser"), []);
-  const [tenant, setTenant] = useState(() => readStorage("tenant", "currentTenant"));
-  const [organization, setOrganization] = useState(() => readStorage("organization", "currentOrganization"));
+function Select({ label, children, ...props }) {
+  return (
+    <Field label={label}>
+      <select {...props}>{children}</select>
+    </Field>
+  );
+}
 
-  const [activePage, setActivePage] = useState("overview");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
+function Modal({ title, onClose, children }) {
+  return (
+    <div className="od-modal-backdrop" onMouseDown={onClose}>
+      <div className="od-modal" onMouseDown={e => e.stopPropagation()}>
+        <div className="od-modal-head">
+          <h2>{title}</h2>
+          <button className="od-icon-btn" onClick={onClose}>
+            <X size={19} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Empty({ text }) {
+  return <div className="od-empty">{text}</div>;
+}
+
+export default function OrganizationDashboard() {
+  const [page, setPage] = useState("overview");
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [offline, setOffline] = useState(false);
+  const [notice, setNotice] = useState("");
 
-  const [members, setMembers] = useState([]);
-  const [activities, setActivities] = useState([]);
+  const [organizations, setOrganizations] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [roles, setRoles] = useState([]);
+  const [invitations, setInvitations] = useState([]);
+  const [emailSettings, setEmailSettings] = useState(null);
 
-  const [roles, setRoles] = useState(() => {
-    const saved = readStorage("tenantos_roles");
-    return Array.isArray(saved) ? saved : DEFAULT_ROLES;
-  });
+  const [organization, setOrganization] = useState(EMPTY_ORG);
+  const [organizationId, setOrganizationId] = useState("");
 
-  const [invitations, setInvitations] = useState(() => {
-    const saved = readStorage("tenantos_invitations");
-    return Array.isArray(saved) ? saved : [];
-  });
-
-  const [branding, setBranding] = useState(initialBranding);
-  const [roleModal, setRoleModal] = useState(false);
-  const [inviteModal, setInviteModal] = useState(false);
+  const [search, setSearch] = useState("");
+  const [modal, setModal] = useState("");
+  const [editingUser, setEditingUser] = useState(null);
   const [editingRole, setEditingRole] = useState(null);
-  const [notification, setNotification] = useState("");
+  const [editingOrg, setEditingOrg] = useState(false);
+
+  const [memberForm, setMemberForm] = useState({
+    firstName: "", lastName: "", email: "", password: ""
+  });
 
   const [roleForm, setRoleForm] = useState({
-    name: "", description: "", permissions: ["profile"], color: "#4169e1",
+    name: "", description: "", color: "#4169e1",
+    permissions: ["profile"]
   });
 
   const [inviteForm, setInviteForm] = useState({
-    name: "", email: "", role: "employee",
+    name: "", email: "", roleId: ""
   });
 
-  const userName = getUserName(user);
-  const organizationName = getOrgName(organization, tenant, user);
-  const ownerEmail = user?.email || "";
-  const tenantId = tenant?._id || tenant?.id || tenant?.tenant_id || user?.tenantId || "";
+  const [emailForm, setEmailForm] = useState(EMPTY_EMAIL);
+  const [showPassword, setShowPassword] = useState(false);
 
-  const activeMembers = members.filter(
-    (member) => String(member.status || "").toLowerCase() === "active"
-  ).length;
-
-  const pendingInvitations = invitations.filter(
-    (item) => item.status === "pending"
-  ).length;
-
-  const filteredMembers = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return members;
-
-    return members.filter((member) => {
-      const name = [member.first_name, member.last_name, member.username, member.name]
-        .filter(Boolean).join(" ").toLowerCase();
-
-      return name.includes(query) ||
-        (member.email || "").toLowerCase().includes(query) ||
-        (member.role || "").toLowerCase().includes(query);
-    });
-  }, [members, search]);
-
-  useEffect(() => {
-    localStorage.setItem("tenantos_roles", JSON.stringify(roles));
-  }, [roles]);
-
-  useEffect(() => {
-    localStorage.setItem("tenantos_invitations", JSON.stringify(invitations));
-  }, [invitations]);
-
-  useEffect(() => {
-    localStorage.setItem("tenantos_branding", JSON.stringify(branding));
-    document.documentElement.style.setProperty("--org-primary", branding.primary);
-    document.documentElement.style.setProperty("--org-secondary", branding.secondary);
-  }, [branding]);
-
-  useEffect(() => {
-    loadDashboard();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const currentUser = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem("user") || "{}");
+    } catch {
+      return {};
+    }
   }, []);
 
-  async function apiRequest(endpoint) {
-    const token = getToken();
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 10000);
+  const displayName =
+    currentUser.firstName ||
+    currentUser.first_name ||
+    currentUser.name ||
+    "Organization Admin";
 
-    try {
-      const response = await fetch(`${API_BASE.replace(/\/$/, "")}${endpoint}`, {
-        headers: {
-          Accept: "application/json",
-          Authorization: token ? `Bearer ${token}` : "",
-        },
-        signal: controller.signal,
+  const notify = message => {
+    setNotice(message);
+    setError("");
+    window.setTimeout(() => setNotice(""), 3500);
+  };
+
+  const fail = error => {
+    setError(error.message || "Something went wrong.");
+    setNotice("");
+  };
+
+  const loadOrganizations = useCallback(async () => {
+    const result = await api("/organizations?limit=100");
+    const list = Array.isArray(result.data)
+      ? result.data
+      : result.data?.organizations || [];
+
+    setOrganizations(list);
+
+    if (list.length) {
+      const selected = list.find(item => String(item.id || item._id) === organizationId)
+        || list[0];
+
+      const id = String(selected.id || selected._id);
+      setOrganizationId(id);
+      setOrganization({
+        name: selected.name || "",
+        industry: selected.industry || "",
+        company_size: selected.company_size || "",
+        website: selected.website || "",
+        contact_email: selected.contact_email || "",
+        phone: selected.phone || "",
+        address: selected.address || "",
+        status: selected.status || "ACTIVE"
       });
-
-      const result = await response.json().catch(() => ({}));
-
-      if (response.status === 401) throw new Error("SESSION_EXPIRED");
-      if (!response.ok) throw new Error(result.message || `Request failed: ${endpoint}`);
-
-      return result;
-    } finally {
-      window.clearTimeout(timeout);
     }
-  }
+  }, [organizationId]);
 
-  async function loadDashboard() {
-    if (!getToken()) {
-      window.location.href = "/login";
-      return;
+  const loadUsers = useCallback(async () => {
+    const result = await api("/users?limit=100");
+    const data = result.data?.users || result.users || [];
+    setUsers(data);
+  }, []);
+
+  const loadRoles = useCallback(async () => {
+    const result = await api("/organizations/roles");
+    setRoles(unwrap(result, "roles"));
+  }, []);
+
+  const loadInvitations = useCallback(async () => {
+    const result = await api("/organizations/invitations");
+    setInvitations(unwrap(result, "invitations"));
+  }, []);
+
+  const loadEmailSettings = useCallback(async () => {
+    const result = await api("/organizations/email-settings");
+    const settings = result.settings || null;
+    setEmailSettings(settings);
+
+    if (settings) {
+      setEmailForm({
+        ...EMPTY_EMAIL,
+        ...settings,
+        smtpPassword: ""
+      });
+    } else {
+      setEmailForm(EMPTY_EMAIL);
     }
+  }, []);
 
-    setRefreshing(true);
+  const loadPageData = useCallback(async (target = page) => {
+    setLoading(true);
     setError("");
 
     try {
-      const endpoints = ["/organizations", "/users", "/tenants/me", "/audit-logs"];
-      const results = await Promise.allSettled(endpoints.map(apiRequest));
-
-      let successCount = 0;
-      let sessionExpired = false;
-
-      if (results[0].status === "fulfilled") {
-        setOrganization((previous) => ({ ...previous, ...getObject(results[0].value) }));
-        successCount++;
-      }
-
-      if (results[1].status === "fulfilled") {
-        setMembers(getList(results[1].value));
-        successCount++;
-      }
-
-      if (results[2].status === "fulfilled") {
-        const nextTenant = getObject(results[2].value);
-        setTenant((previous) => ({ ...previous, ...nextTenant }));
-        localStorage.setItem("tenant", JSON.stringify(nextTenant));
-        successCount++;
-      }
-
-      if (results[3].status === "fulfilled") {
-        setActivities(getList(results[3].value));
-        successCount++;
-      }
-
-      sessionExpired = results.some(
-        (result) => result.status === "rejected" &&
-          result.reason?.message === "SESSION_EXPIRED"
-      );
-
-      if (sessionExpired) {
-        setError("Your session has expired. Please sign in again.");
-      } else if (successCount === 0) {
-        setOffline(true);
-        setError("Backend unavailable. Showing locally saved workspace information.");
-      } else {
-        setOffline(false);
-        if (successCount < 4) setError("Some workspace information could not be refreshed.");
+      if (target === "overview") {
+        await Promise.all([
+          loadOrganizations(), loadUsers(), loadRoles(), loadInvitations()
+        ]);
+      } else if (target === "members") {
+        await loadUsers();
+      } else if (target === "roles") {
+        await loadRoles();
+      } else if (target === "invitations") {
+        await Promise.all([loadInvitations(), loadRoles()]);
+      } else if (target === "organization") {
+        await loadOrganizations();
+      } else if (target === "email") {
+        await loadEmailSettings();
+      } else if (target === "activity") {
+        // Audit Logs section is retained. No audit endpoint was present
+        // in the supplied organization route file.
       }
     } catch (err) {
-      console.error(err);
-      setOffline(true);
-      setError("Unable to connect to the backend.");
+      fail(err);
     } finally {
-      setRefreshing(false);
+      setLoading(false);
     }
-  }
+  }, [
+    page, loadOrganizations, loadUsers, loadRoles,
+    loadInvitations, loadEmailSettings
+  ]);
 
-  function notify(message) {
-    setNotification(message);
-    window.clearTimeout(notify.timeout);
-    notify.timeout = window.setTimeout(() => setNotification(""), 3000);
-  }
+  useEffect(() => {
+    loadPageData(page);
+  }, [page, loadPageData]);
 
-  function navigate(page) {
-    setActivePage(page);
-    setSidebarOpen(false);
-    setSearch("");
-  }
-
-  function openCreateRole() {
-    setEditingRole(null);
-    setRoleForm({ name: "", description: "", permissions: ["profile"], color: "#4169e1" });
-    setRoleModal(true);
-  }
-
-  function editRole(role) {
-    setEditingRole(role);
-    setRoleForm({
-      name: role.name,
-      description: role.description,
-      permissions: [...role.permissions],
-      color: role.color,
-    });
-    setRoleModal(true);
-  }
-
-  function saveRole(event) {
-    event.preventDefault();
-    if (!roleForm.name.trim()) return;
-
-    if (editingRole) {
-      setRoles((previous) => previous.map((role) =>
-        role.id === editingRole.id ? { ...role, ...roleForm } : role
-      ));
-      notify("Role updated locally.");
-    } else {
-      setRoles((previous) => [...previous, {
-        ...roleForm,
-        id: `custom-${Date.now()}`,
-        members: 0,
-        system: false,
-      }]);
-      notify("Role created locally.");
-    }
-
-    setRoleModal(false);
-  }
-
-  function deleteRole(role) {
-    if (role.system) return notify("System roles cannot be deleted.");
-    if (!window.confirm(`Delete ${role.name}?`)) return;
-
-    setRoles((previous) => previous.filter((item) => item.id !== role.id));
-    notify("Role removed locally.");
-  }
-
-  function togglePermission(permission) {
-    setRoleForm((previous) => ({
-      ...previous,
-      permissions: previous.permissions.includes(permission)
-        ? previous.permissions.filter((item) => item !== permission)
-        : [...previous.permissions, permission],
-    }));
-  }
-
-  function createInvitation(event) {
-    event.preventDefault();
-
-    const email = inviteForm.email.trim().toLowerCase();
-    if (!inviteForm.name.trim() || !email) return;
-
-    if (invitations.some((item) => item.email === email && item.status === "pending")) {
-      return notify("A pending invitation already exists for this email.");
-    }
-
-    const random = crypto.getRandomValues(new Uint8Array(6));
-    const code = "TENANT-" + Array.from(random)
-      .map((number) => (number % 36).toString(36))
-      .join("").toUpperCase();
-
-    const invitation = {
-      id: `invite-${Date.now()}`,
-      name: inviteForm.name.trim(),
-      email,
-      role: inviteForm.role,
-      code,
-      status: "pending",
-      createdAt: new Date().toISOString(),
-    };
-
-    setInvitations((previous) => [invitation, ...previous]);
-    setInviteForm({ name: "", email: "", role: "employee" });
-    setInviteModal(false);
-    notify("Invitation code generated locally.");
-  }
-
-  async function copyText(value) {
-    try {
-      await navigator.clipboard.writeText(value);
-      notify("Copied to clipboard.");
-    } catch {
-      notify("Unable to copy. Please copy the code manually.");
-    }
-  }
-
-  function prepareInvitationEmail(invitation) {
-    const role = roles.find((item) => item.id === invitation.role);
-
-    const subject = `Invitation to join ${organizationName}`;
-    const body = [
-      `Hello ${invitation.name},`,
-      "",
-      `You have been invited to join ${organizationName} on TenantOS.`,
-      `Joining code: ${invitation.code}`,
-      `Assigned role: ${role?.name || invitation.role}`,
-      "",
-      "Please contact your organization administrator to complete account setup.",
-    ].join("\n");
-
-    window.location.href =
-      `mailto:${encodeURIComponent(invitation.email)}` +
-      `?subject=${encodeURIComponent(subject)}` +
-      `&body=${encodeURIComponent(body)}`;
-  }
-
-  function uploadLogo(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) return notify("Select a valid image.");
-    if (file.size > 2 * 1024 * 1024) return notify("Logo must be smaller than 2 MB.");
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setBranding((previous) => ({ ...previous, logo: reader.result }));
-      notify("Logo preview updated locally.");
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function logout() {
-    ["token", "accessToken", "authToken", "user", "currentUser"].forEach(
-      (key) => localStorage.removeItem(key)
-    );
-    window.location.href = "/login";
-  }
-
-  const pageTitles = {
-    overview: "Overview",
-    members: "Employees",
-    roles: "Roles & permissions",
-    invitations: "Invitations",
-    organization: "Organization",
-    activity: "Activity logs",
-    billing: "Subscription",
-    branding: "Branding studio",
-    settings: "Settings",
+  const changePage = id => {
+    setPage(id);
+    setMobileOpen(false);
+    setError("");
   };
 
-  return (
-    <div className="org-app">
-      {sidebarOpen && <button className="org-mobile-overlay" onClick={() => setSidebarOpen(false)} aria-label="Close navigation" />}
+  const refresh = () => loadPageData(page);
 
-      <aside className={`org-sidebar ${sidebarOpen ? "org-sidebar-open" : ""}`}>
-        <div className="org-logo-area">
-          <div className="org-logo-mark">T</div>
-          <div className="org-logo-text">
-            <strong>TenantOS</strong>
-            <span>BUSINESS CLOUD</span>
-          </div>
-          <button className="org-close-sidebar" onClick={() => setSidebarOpen(false)}>×</button>
+  // MEMBERS
+
+  const openMemberModal = user => {
+    setEditingUser(user || null);
+    setMemberForm(user ? {
+      firstName: user.first_name || "",
+      lastName: user.last_name || "",
+      email: user.email || "",
+      password: ""
+    } : {
+      firstName: "", lastName: "", email: "", password: ""
+    });
+    setModal("member");
+  };
+
+  const saveMember = async e => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      if (editingUser) {
+        await api(`/users/${editingUser.id}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            firstName: memberForm.firstName,
+            lastName: memberForm.lastName
+          })
+        });
+        notify("Member updated successfully.");
+      } else {
+        await api("/users", {
+          method: "POST",
+          body: JSON.stringify(memberForm)
+        });
+        notify("Member created successfully.");
+      }
+
+      setModal("");
+      await loadUsers();
+    } catch (err) {
+      fail(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const deactivateMember = async user => {
+    if (!window.confirm(`Deactivate ${user.email}?`)) return;
+
+    try {
+      await api(`/users/${user.id}`, { method: "DELETE" });
+      notify("Member deactivated.");
+      await loadUsers();
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  // ROLES
+
+  const openRoleModal = role => {
+    setEditingRole(role || null);
+    setRoleForm(role ? {
+      name: role.name || "",
+      description: role.description || "",
+      color: role.color || "#4169e1",
+      permissions: role.permissions || ["profile"]
+    } : {
+      name: "", description: "", color: "#4169e1",
+      permissions: ["profile"]
+    });
+    setModal("role");
+  };
+
+  const togglePermission = permission => {
+    setRoleForm(old => ({
+      ...old,
+      permissions: old.permissions.includes(permission)
+        ? old.permissions.filter(item => item !== permission)
+        : [...old.permissions, permission]
+    }));
+  };
+
+  const saveRole = async e => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      const path = editingRole
+        ? `/organizations/roles/${editingRole.id || editingRole._id}`
+        : "/organizations/roles";
+
+      await api(path, {
+        method: editingRole ? "PUT" : "POST",
+        body: JSON.stringify(roleForm)
+      });
+
+      notify(editingRole ? "Role updated." : "Role created.");
+      setModal("");
+      await loadRoles();
+    } catch (err) {
+      fail(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const deleteRole = async role => {
+    if (role.isSystem || role.system) {
+      fail(new Error("System roles cannot be deleted."));
+      return;
+    }
+
+    if (!window.confirm(`Delete role "${role.name}"?`)) return;
+
+    try {
+      await api(`/organizations/roles/${role.id || role._id}`, {
+        method: "DELETE"
+      });
+      notify("Role deleted.");
+      await loadRoles();
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  // INVITATIONS
+
+  const sendInvitation = async e => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      await api("/organizations/invitations", {
+        method: "POST",
+        body: JSON.stringify({
+          name: inviteForm.name,
+          email: inviteForm.email,
+          roleId: inviteForm.roleId
+        })
+      });
+
+      notify("Invitation email sent successfully.");
+      setInviteForm({ name: "", email: "", roleId: "" });
+      setModal("");
+      await loadInvitations();
+    } catch (err) {
+      fail(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resendInvitation = async invitation => {
+    try {
+      await api(
+        `/organizations/invitations/${invitation.id || invitation._id}/resend`,
+        { method: "POST", body: JSON.stringify({}) }
+      );
+      notify("Invitation resent successfully.");
+      await loadInvitations();
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  const cancelInvitation = async invitation => {
+    if (!window.confirm(`Cancel invitation to ${invitation.email}?`)) return;
+
+    try {
+      await api(
+        `/organizations/invitations/${invitation.id || invitation._id}`,
+        { method: "DELETE" }
+      );
+      notify("Invitation cancelled.");
+      await loadInvitations();
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  // ORGANIZATION
+
+  const saveOrganization = async e => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      if (!organizationId) {
+        const result = await api("/organizations", {
+          method: "POST",
+          body: JSON.stringify(organization)
+        });
+
+        const created = result.data;
+        setOrganizationId(String(created.id || created._id));
+        notify("Organization created.");
+      } else {
+        await api(`/organizations/${organizationId}`, {
+          method: "PUT",
+          body: JSON.stringify(organization)
+        });
+        notify("Organization updated.");
+      }
+
+      setEditingOrg(false);
+      await loadOrganizations();
+    } catch (err) {
+      fail(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // EMAIL SETTINGS
+
+  const saveEmailSettings = async e => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      const payload = {
+        provider: emailForm.provider,
+        senderName: emailForm.senderName,
+        senderEmail: emailForm.senderEmail,
+        smtpHost: emailForm.smtpHost,
+        smtpPort: Number(emailForm.smtpPort),
+        smtpSecure: Boolean(emailForm.smtpSecure),
+        smtpUsername: emailForm.smtpUsername
+      };
+
+      if (emailForm.smtpPassword.trim()) {
+        payload.smtpPassword = emailForm.smtpPassword;
+      }
+
+      await api("/organizations/email-settings", {
+        method: "PUT",
+        body: JSON.stringify(payload)
+      });
+
+      notify("Your email account was verified and saved.");
+      await loadEmailSettings();
+    } catch (err) {
+      fail(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const deleteEmailSettings = async () => {
+    if (!window.confirm("Remove your email configuration?")) return;
+
+    try {
+      await api("/organizations/email-settings", { method: "DELETE" });
+      setEmailSettings(null);
+      setEmailForm(EMPTY_EMAIL);
+      notify("Email configuration removed.");
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  // FILTERING
+
+  const filteredUsers = useMemo(() => {
+    const q = search.toLowerCase();
+    return users.filter(user =>
+      `${user.first_name} ${user.last_name} ${user.email}`
+        .toLowerCase().includes(q)
+    );
+  }, [users, search]);
+
+  const filteredInvitations = useMemo(() => {
+    const q = search.toLowerCase();
+    return invitations.filter(item =>
+      `${item.name} ${item.email} ${item.roleName}`
+        .toLowerCase().includes(q)
+    );
+  }, [invitations, search]);
+
+  const activeUsers = users.filter(user => user.status === "ACTIVE").length;
+  const pendingInvitations = invitations.filter(
+    item => item.status === "pending"
+  ).length;
+
+  const title = DEFAULT_NAV.find(item => item.id === page)?.label || "Dashboard";
+
+  const renderOverview = () => (
+    <>
+      <div className="od-welcome">
+        <div>
+          <h2>Welcome back, {displayName}</h2>
+          <p>Manage your organization, people and access from one place.</p>
         </div>
+        <button className="od-primary" onClick={() => {
+          setPage("invitations");
+          setModal("invite");
+        }}>
+          <UserPlus size={17} /> Invite member
+        </button>
+      </div>
 
-        <div className="org-side-caption">ACTIVE WORKSPACE</div>
-        <div className="org-workspace-switcher">
-          <div className="org-workspace-avatar">
-            {branding.logo ? <img src={branding.logo} alt="" /> : getInitials(organizationName)}
-          </div>
-          <div className="org-workspace-copy">
-            <strong>{organizationName}</strong>
-            <span>Organization owner</span>
-          </div>
-          <span className="org-chevron">⌄</span>
+      <div className="od-stats">
+        <div className="od-stat">
+          <span className="od-stat-icon blue"><Building2 /></span>
+          <div><small>Organizations</small><strong>{organizations.length}</strong></div>
         </div>
-
-        <nav className="org-nav">
-          {NAVIGATION.map((group) => (
-            <div className="org-nav-group" key={group.section}>
-              <span className="org-nav-heading">{group.section}</span>
-              {group.items.map((item) => (
-                <button
-                  key={item.id}
-                  className={`org-nav-item ${activePage === item.id ? "selected" : ""}`}
-                  onClick={() => navigate(item.id)}
-                >
-                  <span className="org-nav-icon">{item.icon}</span>
-                  <span>{item.label}</span>
-                  {item.id === "invitations" && pendingInvitations > 0 && (
-                    <i className="org-nav-badge">{pendingInvitations}</i>
-                  )}
-                </button>
-              ))}
-            </div>
-          ))}
-        </nav>
-
-        <div className="org-sidebar-bottom">
-          <div className="org-sidebar-help">
-            <div className="org-help-icon">✦</div>
-            <strong>Make it yours</strong>
-            <p>Build a workspace that reflects your company.</p>
-            <button onClick={() => navigate("branding")}>Open branding studio →</button>
-          </div>
-
-          <div className="org-sidebar-profile">
-            <div className="org-avatar">{getInitials(userName)}</div>
-            <div className="org-profile-copy">
-              <strong>{userName}</strong>
-              <span>Workspace owner</span>
-            </div>
-            <button title="Sign out" onClick={logout}>↗</button>
-          </div>
+        <div className="od-stat">
+          <span className="od-stat-icon purple"><Users /></span>
+          <div><small>Total members</small><strong>{users.length}</strong></div>
         </div>
-      </aside>
+        <div className="od-stat">
+          <span className="od-stat-icon green"><CheckCircle /></span>
+          <div><small>Active members</small><strong>{activeUsers}</strong></div>
+        </div>
+        <div className="od-stat">
+          <span className="od-stat-icon orange"><Clock /></span>
+          <div><small>Pending invitations</small><strong>{pendingInvitations}</strong></div>
+        </div>
+      </div>
 
-      <main className="org-main">
-        <header className="org-topbar">
-          <div className="org-topbar-left">
-            <button className="org-menu-button" onClick={() => setSidebarOpen(true)}>☰</button>
-            <div className="org-breadcrumb">
-              <span>Workspace</span><b>/</b><strong>{pageTitles[activePage]}</strong>
-            </div>
-          </div>
-
-          <div className="org-topbar-right">
-            <div className={`org-connection ${offline ? "is-offline" : ""}`}>
-              <i />{offline ? "Offline" : "Connected"}
-            </div>
-            <button className="org-topbar-icon" onClick={() => navigate("invitations")} title="Invitations">
-              ♧{pendingInvitations > 0 && <i />}
+      <div className="od-grid-two">
+        <section className="od-panel">
+          <div className="od-panel-head">
+            <h3>Organization details</h3>
+            <button className="od-text-btn" onClick={() => changePage("organization")}>
+              View details <ChevronRight size={15} />
             </button>
-            <div className="org-top-user">
-              <div className="org-avatar">{getInitials(userName)}</div>
-              <div><strong>{userName}</strong><span>Administrator</span></div>
-            </div>
           </div>
-        </header>
-
-        <div className="org-page-content">
-          {error && (
-            <div className="org-alert">
-              <span>ⓘ {error}</span>
-              {error.toLowerCase().includes("session has expired") && <button onClick={logout}>Sign in again</button>}
-            </div>
-          )}
-
-          {activePage === "overview" && (
-            <OverviewPage
-              userName={userName}
-              organizationName={organizationName}
-              organization={organization}
-              tenant={tenant}
-              members={members}
-              roles={roles}
-              activities={activities}
-              invitations={invitations}
-              activeMembers={activeMembers}
-              pendingInvitations={pendingInvitations}
-              refreshing={refreshing}
-              onRefresh={loadDashboard}
-              onNavigate={navigate}
-            />
-          )}
-
-          {activePage === "members" && (
-            <MembersPage
-              members={filteredMembers}
-              search={search}
-              setSearch={setSearch}
-              onInvite={() => setInviteModal(true)}
-            />
-          )}
-
-          {activePage === "roles" && (
-            <RolesPage roles={roles} onCreate={openCreateRole} onEdit={editRole} onDelete={deleteRole} />
-          )}
-
-          {activePage === "invitations" && (
-            <InvitationsPage
-              invitations={invitations}
-              roles={roles}
-              onInvite={() => setInviteModal(true)}
-              onCopy={copyText}
-              onEmail={prepareInvitationEmail}
-              onCancel={(id) => {
-                setInvitations((previous) => previous.map((item) =>
-                  item.id === id ? { ...item, status: "cancelled" } : item
-                ));
-                notify("Invitation cancelled locally.");
-              }}
-            />
-          )}
-
-          {activePage === "organization" && (
-            <OrganizationPage organization={organization} tenant={tenant} organizationName={organizationName} tenantId={tenantId} />
-          )}
-
-          {activePage === "activity" && <ActivityPage activities={activities} />}
-
-          {activePage === "billing" && <BillingPage tenant={tenant} />}
-
-          {activePage === "branding" && (
-            <BrandingPage
-              branding={branding}
-              updateBranding={(field, value) => setBranding((previous) => ({ ...previous, [field]: value }))}
-              uploadLogo={uploadLogo}
-              saveBranding={() => notify("Branding saved locally. Backend persistence is not connected yet.")}
-              resetBranding={() => {
-                setBranding({ primary: "#4169e1", secondary: "#14b8a6", logo: "", companyName: "" });
-                notify("Branding reset.");
-              }}
-            />
-          )}
-
-          {activePage === "settings" && (
-            <SettingsPage user={user} userName={userName} organizationName={organizationName} tenant={tenant} onLogout={logout} />
-          )}
-
-          <footer className="org-footer">
-            <span>© 2026 TenantOS Technologies</span>
-            <span>Secure multi-tenant workspace</span>
-          </footer>
-        </div>
-      </main>
-
-      {notification && <div className="org-toast"><span>✓</span>{notification}</div>}
-
-      {roleModal && (
-        <Modal title={editingRole ? "Edit role" : "Create a role"} eyebrow="ACCESS MANAGEMENT" onClose={() => setRoleModal(false)}>
-          <form onSubmit={saveRole}>
-            <FormField label="Role name">
-              <input required value={roleForm.name} onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })} placeholder="e.g. Project Manager" />
-            </FormField>
-            <FormField label="Description">
-              <textarea value={roleForm.description} onChange={(e) => setRoleForm({ ...roleForm, description: e.target.value })} placeholder="Describe this role..." />
-            </FormField>
-            <FormField label="Role color">
-              <input className="org-color-picker" type="color" value={roleForm.color} onChange={(e) => setRoleForm({ ...roleForm, color: e.target.value })} />
-            </FormField>
-            <FormField label="Permissions">
-              <div className="org-permission-list">
-                {PERMISSIONS.map((permission) => (
-                  <label key={permission.id} className="org-permission-item">
-                    <input
-                      type="checkbox"
-                      checked={roleForm.permissions.includes(permission.id)}
-                      onChange={() => togglePermission(permission.id)}
-                    />
-                    <span><strong>{permission.label}</strong><small>{permission.group}</small></span>
-                  </label>
-                ))}
+          {organization.name ? (
+            <div className="od-org-summary">
+              <div className="od-org-avatar">{organization.name.slice(0, 1).toUpperCase()}</div>
+              <div>
+                <strong>{organization.name}</strong>
+                <p>{organization.contact_email}</p>
+                <span className="od-status active">{organization.status}</span>
               </div>
-            </FormField>
-            <div className="org-modal-actions">
-              <button type="button" className="org-btn org-btn-light" onClick={() => setRoleModal(false)}>Cancel</button>
-              <button type="submit" className="org-btn org-btn-primary">{editingRole ? "Save changes" : "Create role"}</button>
             </div>
-          </form>
-        </Modal>
-      )}
-
-      {inviteModal && (
-        <Modal title="Invite a team member" eyebrow="TEAM ONBOARDING" onClose={() => setInviteModal(false)}>
-          <form onSubmit={createInvitation}>
-            <p className="org-form-description">Create a local invitation record for {organizationName}. A real email invitation requires backend integration.</p>
-            <FormField label="Full name">
-              <input required value={inviteForm.name} onChange={(e) => setInviteForm({ ...inviteForm, name: e.target.value })} placeholder="Enter employee name" />
-            </FormField>
-            <FormField label="Work email">
-              <input required type="email" value={inviteForm.email} onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })} placeholder="employee@company.com" />
-            </FormField>
-            <FormField label="Assign role">
-              <select value={inviteForm.role} onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}>
-                {roles.filter((role) => role.id !== "owner").map((role) => (
-                  <option key={role.id} value={role.id}>{role.name}</option>
-                ))}
-              </select>
-            </FormField>
-            <div className="org-security-note">
-              <span>♧</span>
-              <p>A unique joining code will be generated locally. Connect an invitation API before using it for real employee registration.</p>
-            </div>
-            <div className="org-modal-actions">
-              <button type="button" className="org-btn org-btn-light" onClick={() => setInviteModal(false)}>Cancel</button>
-              <button type="submit" className="org-btn org-btn-primary">Generate invitation</button>
-            </div>
-          </form>
-        </Modal>
-      )}
-    </div>
-  );
-}
-
-function PageHeading({ eyebrow, title, description, action }) {
-  return (
-    <div className="org-page-heading">
-      <div><span className="org-eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div>
-      {action}
-    </div>
-  );
-}
-
-function OverviewPage({ userName, organizationName, organization, tenant, members, roles, activities, invitations, activeMembers, pendingInvitations, refreshing, onRefresh, onNavigate }) {
-  return (
-    <>
-      <div className="org-welcome-row">
-        <div><span className="org-eyebrow">YOUR WORKSPACE</span><h1>Welcome back, {userName}</h1><p>Here's what's happening with your organization today.</p></div>
-        <button className="org-btn org-btn-light" onClick={onRefresh} disabled={refreshing}>↻ {refreshing ? "Refreshing..." : "Refresh data"}</button>
-      </div>
-
-      <div className="org-hero">
-        <div className="org-hero-copy">
-          <span className="org-hero-kicker">ORGANIZATION WORKSPACE</span>
-          <h2>{organizationName}</h2>
-          <p>Bring your people, permissions, and business operations together in one secure workspace.</p>
-          <button onClick={() => onNavigate("organization")}>View organization <span>→</span></button>
-        </div>
-        <div className="org-hero-art">
-          <div className="org-art-circle org-art-one" />
-          <div className="org-art-circle org-art-two" />
-          <div className="org-art-card"><span>WORKSPACE</span><strong>{getInitials(organizationName)}</strong><small>Connected and ready</small></div>
-        </div>
-      </div>
-
-      <div className="org-stats-grid">
-        <StatCard label="Total members" value={members.length} detail="Registered users" icon="♙" color="blue" />
-        <StatCard label="Active members" value={activeMembers} detail="Currently active" icon="✓" color="green" />
-        <StatCard label="Pending invitations" value={pendingInvitations} detail="Awaiting onboarding" icon="✉" color="orange" />
-        <StatCard label="Available roles" value={roles.length} detail="Access profiles" icon="♧" color="purple" />
-      </div>
-
-      <div className="org-section-title"><div><h2>Workspace management</h2><p>Manage the essential parts of your company workspace.</p></div></div>
-
-      <div className="org-quick-grid">
-        <QuickCard icon="♙" title="Employees" description="View and manage your team." onClick={() => onNavigate("members")} />
-        <QuickCard icon="♧" title="Roles & permissions" description="Define access for each role." onClick={() => onNavigate("roles")} />
-        <QuickCard icon="✉" title="Invite your team" description="Prepare new member invitations." onClick={() => onNavigate("invitations")} />
-        <QuickCard icon="✦" title="Branding studio" description="Customize your company identity." onClick={() => onNavigate("branding")} />
-      </div>
-
-      <div className="org-overview-columns">
-        <section className="org-card">
-          <CardHeader title="Recent members" subtitle="People in your organization" action={<button onClick={() => onNavigate("members")}>View all →</button>} />
-          <MemberTable members={members.slice(0, 5)} />
+          ) : <Empty text="No organization details found." />}
         </section>
 
-        <section className="org-card">
-          <CardHeader title="Organization profile" subtitle="Your registered workspace" />
-          <div className="org-company-summary">
-            <div className="org-company-avatar">{getInitials(organizationName)}</div>
-            <h3>{organizationName}</h3>
-            <p>{organization?.email || organization?.contact_email || "Company workspace"}</p>
-            <div className="org-summary-list">
-              <div><span>Company size</span><strong>{organization?.company_size || tenant?.company_size || "Not specified"}</strong></div>
-              <div><span>Status</span><strong>{tenant?.status || "Active"}</strong></div>
-              <div><span>Workspace</span><strong>{tenant?.slug || "Registered"}</strong></div>
-            </div>
-            <button className="org-btn org-btn-light org-full-width" onClick={() => onNavigate("organization")}>View profile →</button>
+        <section className="od-panel">
+          <div className="od-panel-head"><h3>Email configuration</h3></div>
+          <div className="od-email-summary">
+            <span className={`od-status ${emailSettings?.isVerified ? "active" : "pending"}`}>
+              {emailSettings?.isVerified ? "Verified" : "Not configured"}
+            </span>
+            <p>{emailSettings?.senderEmail || "Configure your admin email to send invitations."}</p>
+            <button className="od-secondary" onClick={() => changePage("email")}>
+              Manage email settings
+            </button>
           </div>
         </section>
       </div>
 
-      <div className="org-overview-columns">
-        <section className="org-card">
-          <CardHeader title="Recent activity" subtitle="Latest workspace events" action={<button onClick={() => onNavigate("activity")}>View all →</button>} />
-          <ActivityList activities={activities.slice(0, 5)} />
-        </section>
-        <section className="org-card">
-          <CardHeader title="Pending invitations" subtitle="People waiting to join" action={<button onClick={() => onNavigate("invitations")}>View all →</button>} />
-          {invitations.filter((item) => item.status === "pending").length ? invitations.filter((item) => item.status === "pending").slice(0, 4).map((item) => (
-            <div className="org-mini-invite" key={item.id}>
-              <div className="org-avatar">{getInitials(item.name)}</div>
-              <div><strong>{item.name}</strong><span>{item.email}</span></div>
-              <StatusBadge status="pending" />
-            </div>
-          )) : <EmptyState icon="✉" title="No pending invitations" description="New invitations will appear here." />}
-        </section>
-      </div>
-    </>
-  );
-}
-
-function StatCard({ label, value, detail, icon, color }) {
-  return (
-    <div className="org-stat-card">
-      <div className="org-stat-heading"><span>{label}</span><div className={`org-stat-icon ${color}`}>{icon}</div></div>
-      <strong className="org-stat-value">{value}</strong>
-      <span className="org-stat-detail">{detail}</span>
-    </div>
-  );
-}
-
-function QuickCard({ icon, title, description, onClick }) {
-  return (
-    <button className="org-quick-card" onClick={onClick}>
-      <span className="org-quick-icon">{icon}</span>
-      <strong>{title}</strong><p>{description}</p><span className="org-quick-arrow">↗</span>
-    </button>
-  );
-}
-
-function CardHeader({ title, subtitle, action }) {
-  return <div className="org-card-header"><div><h2>{title}</h2><p>{subtitle}</p></div>{action}</div>;
-}
-
-function MembersPage({ members, search, setSearch, onInvite }) {
-  return (
-    <>
-      <PageHeading eyebrow="PEOPLE & ACCESS" title="Employee management" description="Manage employees and review their organization access." action={<button className="org-btn org-btn-primary" onClick={onInvite}>＋ Invite member</button>} />
-      <section className="org-card org-page-card">
-        <CardHeader title="All employees" subtitle="Users registered in your workspace" />
-        <div className="org-toolbar"><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, email or role..." /><span>{members.length} members</span></div>
-        <MemberTable members={members} />
+      <section className="od-panel">
+        <div className="od-panel-head"><h3>Recent invitations</h3>
+          <button className="od-text-btn" onClick={() => changePage("invitations")}>View all</button>
+        </div>
+        <InvitationTable
+          items={invitations.slice(0, 5)}
+          onResend={resendInvitation}
+          onCancel={cancelInvitation}
+        />
       </section>
     </>
   );
-}
 
-function MemberTable({ members }) {
-  if (!members.length) return <EmptyState icon="♙" title="No members found" description="Members registered in your organization will appear here." />;
+  const renderMembers = () => (
+    <section className="od-panel">
+      <div className="od-toolbar">
+        <div>
+          <h3>Organization members</h3>
+          <p>Manage users in your organization.</p>
+        </div>
+        <button className="od-primary" onClick={() => openMemberModal()}>
+          <Plus size={17} /> Add member
+        </button>
+      </div>
+      <div className="od-search">
+        <Search size={17} />
+        <input value={search} onChange={e => setSearch(e.target.value)}
+          placeholder="Search members by name or email..." />
+      </div>
+      <div className="od-table-wrap">
+        <table>
+          <thead><tr>
+            <th>Member</th><th>Email</th><th>Status</th><th>Joined</th><th>Actions</th>
+          </tr></thead>
+          <tbody>
+            {filteredUsers.map(user => (
+              <tr key={user.id}>
+                <td><strong>{user.first_name} {user.last_name}</strong></td>
+                <td>{user.email}</td>
+                <td><span className={`od-status ${user.status === "ACTIVE" ? "active" : "inactive"}`}>{user.status}</span></td>
+                <td>{user.created_at ? new Date(user.created_at).toLocaleDateString() : "—"}</td>
+                <td className="od-actions">
+                  <button title="Edit member" onClick={() => openMemberModal(user)}><Pencil size={16} /></button>
+                  <button title="Deactivate member" onClick={() => deactivateMember(user)}><Trash2 size={16} /></button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!filteredUsers.length && <Empty text="No members found." />}
+      </div>
+    </section>
+  );
+
+  const renderRoles = () => (
+    <section className="od-panel">
+      <div className="od-toolbar">
+        <div><h3>Roles & permissions</h3><p>Control what users can access.</p></div>
+        <button className="od-primary" onClick={() => openRoleModal()}>
+          <Plus size={17} /> Create role
+        </button>
+      </div>
+      <div className="od-role-grid">
+        {roles.map(role => (
+          <article className="od-role-card" key={role.id || role._id}>
+            <div className="od-role-top">
+              <span className="od-role-dot" style={{ background: role.color || "#4169e1" }} />
+              <div><h4>{role.name}</h4><p>{role.description || "No description"}</p></div>
+            </div>
+            <div className="od-role-meta">
+              <span>{(role.permissions || []).length} permissions</span>
+              {(role.isSystem || role.system) && <span className="od-status">System role</span>}
+            </div>
+            <div className="od-role-actions">
+              <button className="od-secondary" onClick={() => openRoleModal(role)}>
+                <Pencil size={15} /> Edit
+              </button>
+              <button className="od-danger-btn" disabled={role.isSystem || role.system}
+                onClick={() => deleteRole(role)}>
+                <Trash2 size={15} /> Delete
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+      {!roles.length && <Empty text="No roles found." />}
+    </section>
+  );
+
+  const renderInvitations = () => (
+    <section className="od-panel">
+      <div className="od-toolbar">
+        <div><h3>Invitations</h3><p>Invite people using your configured admin email.</p></div>
+        <button className="od-primary" onClick={() => setModal("invite")}>
+          <Send size={17} /> Send invitation
+        </button>
+      </div>
+      {!emailSettings?.isVerified && (
+        <div className="od-alert">
+          <AlertCircle size={18} />
+          <div>
+            <strong>Email configuration required</strong>
+            <p>Verify your own email account before sending invitations.</p>
+            <button className="od-text-btn" onClick={() => changePage("email")}>Configure email</button>
+          </div>
+        </div>
+      )}
+      <div className="od-search">
+        <Search size={17} />
+        <input value={search} onChange={e => setSearch(e.target.value)}
+          placeholder="Search invitations..." />
+      </div>
+      <InvitationTable
+        items={filteredInvitations}
+        onResend={resendInvitation}
+        onCancel={cancelInvitation}
+      />
+    </section>
+  );
+
+  const renderOrganization = () => (
+    <section className="od-panel">
+      <div className="od-toolbar">
+        <div><h3>Organization profile</h3><p>Update your company information.</p></div>
+        <button className="od-secondary" onClick={() => setEditingOrg(!editingOrg)}>
+          <Pencil size={16} /> {editingOrg ? "Cancel editing" : "Edit details"}
+        </button>
+      </div>
+      <form onSubmit={saveOrganization} className="od-form">
+        <div className="od-form-grid">
+          <Input label="Organization name" required disabled={!editingOrg}
+            value={organization.name}
+            onChange={e => setOrganization({ ...organization, name: e.target.value })} />
+          <Input label="Industry" disabled={!editingOrg}
+            value={organization.industry}
+            onChange={e => setOrganization({ ...organization, industry: e.target.value })} />
+          <Input label="Company size" disabled={!editingOrg}
+            value={organization.company_size}
+            onChange={e => setOrganization({ ...organization, company_size: e.target.value })} />
+          <Input label="Website" disabled={!editingOrg}
+            value={organization.website}
+            onChange={e => setOrganization({ ...organization, website: e.target.value })} />
+          <Input label="Contact email" type="email" required disabled={!editingOrg}
+            value={organization.contact_email}
+            onChange={e => setOrganization({ ...organization, contact_email: e.target.value })} />
+          <Input label="Phone" disabled={!editingOrg}
+            value={organization.phone}
+            onChange={e => setOrganization({ ...organization, phone: e.target.value })} />
+        </div>
+        <Field label="Address">
+          <textarea disabled={!editingOrg} rows="3" value={organization.address}
+            onChange={e => setOrganization({ ...organization, address: e.target.value })} />
+        </Field>
+        {editingOrg && <button className="od-primary" disabled={loading}>Save organization</button>}
+      </form>
+    </section>
+  );
+
+  const renderEmail = () => (
+    <section className="od-panel">
+      <div className="od-toolbar">
+        <div><h3>Admin email settings</h3>
+          <p>Invitations are sent from the email account configured by your logged-in admin.</p>
+        </div>
+        <span className={`od-status ${emailSettings?.isVerified ? "active" : "pending"}`}>
+          {emailSettings?.isVerified ? "Verified" : "Not verified"}
+        </span>
+      </div>
+
+      <div className="od-alert">
+        <Mail size={18} />
+        <div>
+          <strong>Individual admin email configuration</strong>
+          <p>Your SMTP credentials are stored encrypted by the backend. Other administrators use their own configurations.</p>
+        </div>
+      </div>
+
+      <form onSubmit={saveEmailSettings} className="od-form">
+        <div className="od-form-grid">
+          <Select label="Email provider" value={emailForm.provider}
+            onChange={e => {
+              const provider = e.target.value;
+              setEmailForm(old => ({
+                ...old,
+                provider,
+                smtpHost: provider === "gmail" ? "smtp.gmail.com"
+                  : provider === "outlook" ? "smtp.office365.com" : ""
+              }));
+            }}>
+            <option value="gmail">Gmail</option>
+            <option value="outlook">Outlook</option>
+            <option value="custom">Custom SMTP</option>
+          </Select>
+          <Input label="Sender name" required value={emailForm.senderName}
+            onChange={e => setEmailForm({ ...emailForm, senderName: e.target.value })} />
+          <Input label="Sender email" type="email" required value={emailForm.senderEmail}
+            onChange={e => setEmailForm({ ...emailForm, senderEmail: e.target.value })} />
+          <Input label="SMTP host" required value={emailForm.smtpHost}
+            onChange={e => setEmailForm({ ...emailForm, smtpHost: e.target.value })} />
+          <Input label="SMTP port" type="number" required value={emailForm.smtpPort}
+            onChange={e => setEmailForm({ ...emailForm, smtpPort: e.target.value })} />
+          <Input label="SMTP username" required value={emailForm.smtpUsername}
+            onChange={e => setEmailForm({ ...emailForm, smtpUsername: e.target.value })} />
+          <Field label={emailSettings ? "New SMTP password (leave blank to keep existing)" : "Gmail App Password / SMTP password"}>
+            <div className="od-password">
+              <input required={!emailSettings} type={showPassword ? "text" : "password"}
+                value={emailForm.smtpPassword}
+                onChange={e => setEmailForm({ ...emailForm, smtpPassword: e.target.value })}
+                autoComplete="new-password" />
+              <button type="button" onClick={() => setShowPassword(!showPassword)}>
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
+          </Field>
+        </div>
+        <label className="od-check">
+          <input type="checkbox" checked={Boolean(emailForm.smtpSecure)}
+            onChange={e => setEmailForm({ ...emailForm, smtpSecure: e.target.checked })} />
+          Use secure SMTP connection (SSL/TLS)
+        </label>
+        <div className="od-form-actions">
+          <button className="od-primary" disabled={loading}>
+            {loading ? "Verifying..." : "Verify and save email"}
+          </button>
+          {emailSettings && (
+            <button type="button" className="od-danger-btn" onClick={deleteEmailSettings}>
+              Remove email configuration
+            </button>
+          )}
+        </div>
+      </form>
+    </section>
+  );
+
+  const renderActivity = () => (
+    <section className="od-panel">
+      <div className="od-toolbar">
+        <div><h3>Audit Logs</h3><p>Organization activity and administrative events.</p></div>
+        <button className="od-secondary" onClick={refresh}><RefreshCw size={16} /> Refresh</button>
+      </div>
+      <div className="od-alert">
+        <AlertCircle size={18} />
+        <div>
+          <strong>Audit Logs API is not registered yet</strong>
+          <p>The dashboard section is retained. Your supplied backend route file does not contain an audit-log endpoint, so no activity records can currently be loaded.</p>
+        </div>
+      </div>
+    </section>
+  );
+
+  const renderUnavailable = name => (
+    <section className="od-panel">
+      <h3>{name}</h3>
+      <Empty text={`The ${name.toLowerCase()} page is retained, but no corresponding backend API was present in the supplied routes.`} />
+    </section>
+  );
 
   return (
-    <div className="org-table-wrap">
-      <table className="org-table">
-        <thead><tr><th>MEMBER</th><th>EMAIL ADDRESS</th><th>ROLE</th><th>STATUS</th></tr></thead>
-        <tbody>
-          {members.map((member, index) => {
-            const name = [member.first_name, member.last_name].filter(Boolean).join(" ") || member.username || member.name || "Unnamed user";
+    <div className="od-layout">
+      {mobileOpen && <div className="od-mobile-overlay" onClick={() => setMobileOpen(false)} />}
+
+      <aside className={`od-sidebar ${mobileOpen ? "open" : ""}`}>
+        <div className="od-brand">
+          <div className="od-brand-icon">T</div>
+          <div><strong>TenantOS</strong><small>Organization Admin</small></div>
+          <button className="od-close-mobile" onClick={() => setMobileOpen(false)}><X /></button>
+        </div>
+
+        <div className="od-nav-label">WORKSPACE</div>
+        <nav>
+          {DEFAULT_NAV.map(item => {
+            const Icon = item.icon;
             return (
-              <tr key={member._id || member.id || member.email || index}>
-                <td><div className="org-member-cell"><div className="org-avatar">{getInitials(name)}</div><strong>{name}</strong></div></td>
-                <td>{member.email || "—"}</td>
-                <td><span className="org-role-tag">{member.role || member.primaryRole || "Employee"}</span></td>
-                <td><StatusBadge status={member.status || "unknown"} /></td>
+              <button key={item.id}
+                className={`od-nav-item ${page === item.id ? "selected" : ""}`}
+                onClick={() => changePage(item.id)}>
+                <Icon size={18} />
+                <span>{item.label}</span>
+                <ChevronRight className="od-nav-arrow" size={15} />
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="od-sidebar-bottom">
+          <div className="od-user">
+            <div className="od-user-avatar">{displayName.slice(0, 1).toUpperCase()}</div>
+            <div><strong>{displayName}</strong><small>Administrator</small></div>
+          </div>
+          <button className="od-logout" onClick={() => {
+            localStorage.removeItem("accessToken");
+            localStorage.removeItem("token");
+            localStorage.removeItem("authToken");
+            window.location.href = "/login";
+          }}>
+            <LogOut size={17} /> Sign out
+          </button>
+        </div>
+      </aside>
+
+      <main className="od-main">
+        <header className="od-header">
+          <div className="od-header-left">
+            <button className="od-menu-btn" onClick={() => setMobileOpen(true)}><Menu /></button>
+            <div><small>Workspace / {title}</small><h1>{title}</h1></div>
+          </div>
+          <button className="od-icon-btn" onClick={refresh} title="Refresh data">
+            <RefreshCw size={18} className={loading ? "od-spin" : ""} />
+          </button>
+        </header>
+
+        <div className="od-content">
+          {error && <div className="od-message error"><AlertCircle size={17} />{error}<button onClick={() => setError("")}><X size={16} /></button></div>}
+          {notice && <div className="od-message success"><CheckCircle size={17} />{notice}</div>}
+          {loading && <div className="od-loading"><span /> Loading dashboard...</div>}
+
+          {page === "overview" && renderOverview()}
+          {page === "members" && renderMembers()}
+          {page === "roles" && renderRoles()}
+          {page === "invitations" && renderInvitations()}
+          {page === "organization" && renderOrganization()}
+          {page === "email" && renderEmail()}
+          {page === "activity" && renderActivity()}
+          {page === "branding" && renderUnavailable("Branding")}
+          {page === "billing" && renderUnavailable("Billing")}
+          {page === "settings" && renderUnavailable("Settings")}
+        </div>
+      </main>
+
+      {modal === "member" && (
+        <Modal title={editingUser ? "Edit member" : "Add member"} onClose={() => setModal("")}>
+          <form className="od-form" onSubmit={saveMember}>
+            <div className="od-form-grid">
+              <Input label="First name" required value={memberForm.firstName}
+                onChange={e => setMemberForm({ ...memberForm, firstName: e.target.value })} />
+              <Input label="Last name" required value={memberForm.lastName}
+                onChange={e => setMemberForm({ ...memberForm, lastName: e.target.value })} />
+              <Input label="Email address" type="email" required disabled={Boolean(editingUser)}
+                value={memberForm.email}
+                onChange={e => setMemberForm({ ...memberForm, email: e.target.value })} />
+              {!editingUser && <Input label="Temporary password" type="password" required minLength={8}
+                value={memberForm.password}
+                onChange={e => setMemberForm({ ...memberForm, password: e.target.value })} />}
+            </div>
+            <div className="od-form-actions">
+              <button className="od-primary" disabled={loading}>{editingUser ? "Save changes" : "Create member"}</button>
+              <button type="button" className="od-secondary" onClick={() => setModal("")}>Cancel</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {modal === "role" && (
+        <Modal title={editingRole ? "Edit role" : "Create role"} onClose={() => setModal("")}>
+          <form className="od-form" onSubmit={saveRole}>
+            <Input label="Role name" required value={roleForm.name}
+              onChange={e => setRoleForm({ ...roleForm, name: e.target.value })} />
+            <Field label="Description">
+              <textarea rows="2" value={roleForm.description}
+                onChange={e => setRoleForm({ ...roleForm, description: e.target.value })} />
+            </Field>
+            <Input label="Role color" type="color" value={roleForm.color}
+              onChange={e => setRoleForm({ ...roleForm, color: e.target.value })} />
+            <div className="od-permissions">
+              <strong>Permissions</strong>
+              <div className="od-permission-grid">
+                {PERMISSIONS.map(permission => (
+                  <label key={permission} className="od-check">
+                    <input type="checkbox"
+                      checked={roleForm.permissions.includes(permission)}
+                      onChange={() => togglePermission(permission)} />
+                    {permission}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="od-form-actions">
+              <button className="od-primary" disabled={loading}>Save role</button>
+              <button type="button" className="od-secondary" onClick={() => setModal("")}>Cancel</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {modal === "invite" && (
+        <Modal title="Invite a new member" onClose={() => setModal("")}>
+          <form className="od-form" onSubmit={sendInvitation}>
+            <div className="od-invite-info">
+              <Mail size={19} />
+              <p>The invitation link will be emailed using your own verified admin email account.</p>
+            </div>
+            <Input label="Full name" required value={inviteForm.name}
+              onChange={e => setInviteForm({ ...inviteForm, name: e.target.value })} />
+            <Input label="Email address" type="email" required value={inviteForm.email}
+              onChange={e => setInviteForm({ ...inviteForm, email: e.target.value })} />
+            <Select label="Assign role" required value={inviteForm.roleId}
+              onChange={e => setInviteForm({ ...inviteForm, roleId: e.target.value })}>
+              <option value="">Select a role</option>
+              <option value="owner">Organization Owner</option>
+              <option value="admin">Administrator</option>
+              <option value="manager">Manager</option>
+              <option value="finance">Finance</option>
+              <option value="employee">Employee</option>
+              {roles.map(role => (
+                <option key={role.id || role._id} value={role.id || role._id}>{role.name}</option>
+              ))}
+            </Select>
+            {!emailSettings?.isVerified && (
+              <div className="od-message error">
+                Configure and verify your admin email before sending.
+              </div>
+            )}
+            <div className="od-form-actions">
+              <button className="od-primary" disabled={loading || !emailSettings?.isVerified}>
+                <Send size={16} /> Send invitation
+              </button>
+              <button type="button" className="od-secondary" onClick={() => setModal("")}>Cancel</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function InvitationTable({ items, onResend, onCancel }) {
+  if (!items.length) return <Empty text="No invitations found." />;
+
+  return (
+    <div className="od-table-wrap">
+      <table>
+        <thead><tr>
+          <th>Invitee</th><th>Email</th><th>Role</th><th>Status</th><th>Expires</th><th>Actions</th>
+        </tr></thead>
+        <tbody>
+          {items.map(item => {
+            const status = String(item.status || "pending").toLowerCase();
+            const id = item.id || item._id;
+            return (
+              <tr key={id}>
+                <td><strong>{item.name}</strong></td>
+                <td>{item.email}</td>
+                <td>{item.roleName || "—"}</td>
+                <td><span className={`od-status ${status === "pending" ? "pending" : status === "accepted" ? "active" : "inactive"}`}>{status}</span></td>
+                <td>{item.expiresAt ? new Date(item.expiresAt).toLocaleDateString() : "—"}</td>
+                <td className="od-actions">
+                  {status === "pending" && (
+                    <>
+                      <button title="Resend invitation" onClick={() => onResend(item)}><Send size={16} /></button>
+                      <button title="Cancel invitation" onClick={() => onCancel(item)}><X size={16} /></button>
+                    </>
+                  )}
+                </td>
               </tr>
             );
           })}
@@ -825,181 +1103,3 @@ function MemberTable({ members }) {
     </div>
   );
 }
-
-function RolesPage({ roles, onCreate, onEdit, onDelete }) {
-  return (
-    <>
-      <PageHeading eyebrow="ACCESS CONTROL" title="Roles & permissions" description="Control what members can see and manage in your workspace." action={<button className="org-btn org-btn-primary" onClick={onCreate}>＋ Create role</button>} />
-      <div className="org-role-grid">
-        {roles.map((role) => (
-          <div className="org-role-card" key={role.id}>
-            <div className="org-role-top"><div className="org-role-icon" style={{ color: role.color, background: `${role.color}15` }}>♧</div><span>{role.system ? "SYSTEM ROLE" : "CUSTOM ROLE"}</span></div>
-            <h3>{role.name}</h3><p>{role.description}</p>
-            <div className="org-role-member-count"><span>Assigned members</span><strong>{role.members || 0}</strong></div>
-            <div className="org-role-permissions"><strong>Permissions</strong><div>{role.permissions.includes("all") ? <span>Full organization access</span> : role.permissions.length ? role.permissions.map((permission) => <span key={permission}>{permission.replace(/_/g, " ")}</span>) : <span>No permissions</span>}</div></div>
-            <div className="org-role-actions"><button onClick={() => onEdit(role)}>Edit role</button><button disabled={role.system} onClick={() => onDelete(role)}>Delete</button></div>
-          </div>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function InvitationsPage({ invitations, roles, onInvite, onCopy, onEmail, onCancel }) {
-  return (
-    <>
-      <PageHeading eyebrow="TEAM ONBOARDING" title="Invitations" description="Review and manage invitations prepared for your organization." action={<button className="org-btn org-btn-primary" onClick={onInvite}>＋ New invitation</button>} />
-      <section className="org-card org-page-card">
-        <CardHeader title="Invitation history" subtitle="Track your pending and cancelled invitations" />
-        {!invitations.length ? <EmptyState icon="✉" title="No invitations yet" description="Create an invitation to get started." /> : (
-          <div className="org-invitation-list">
-            {invitations.map((item) => (
-              <div className="org-invitation-row" key={item.id}>
-                <div className="org-member-cell"><div className="org-avatar">{getInitials(item.name)}</div><div><strong>{item.name}</strong><small>{item.email}</small></div></div>
-                <span>{roles.find((role) => role.id === item.role)?.name || item.role}</span>
-                <div className="org-code"><strong>{item.code}</strong><button onClick={() => onCopy(item.code)}>Copy</button></div>
-                <StatusBadge status={item.status} />
-                {item.status === "pending" && <div className="org-invitation-actions"><button onClick={() => onEmail(item)}>Email</button><button onClick={() => onCancel(item.id)}>Cancel</button></div>}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-    </>
-  );
-}
-
-function OrganizationPage({ organization, tenant, organizationName, tenantId }) {
-  const fields = [
-    ["Company name", organizationName],
-    ["Industry", organization?.industry],
-    ["Company size", organization?.company_size || tenant?.company_size],
-    ["Website", organization?.website],
-    ["Contact email", organization?.contact_email || organization?.email],
-    ["Phone", organization?.phone],
-    ["Address", organization?.address],
-    ["Tenant ID", tenantId],
-    ["Workspace slug", tenant?.slug],
-    ["Status", tenant?.status],
-  ];
-
-  return (
-    <>
-      <PageHeading eyebrow="COMPANY PROFILE" title="Organization" description="View the information associated with your registered company." />
-      <section className="org-card org-page-card">
-        <div className="org-company-heading"><div className="org-company-avatar">{getInitials(organizationName)}</div><div><h2>{organizationName}</h2><p>TenantOS organization workspace</p></div><StatusBadge status={tenant?.status || "active"} /></div>
-        <div className="org-info-grid">{fields.map(([label, value]) => <div className="org-info-item" key={label}><span>{label}</span><strong>{value || "Not available"}</strong></div>)}</div>
-        <p className="org-muted-note">This page displays information returned by your backend. Editing requires an organization update API.</p>
-      </section>
-    </>
-  );
-}
-
-function ActivityPage({ activities }) {
-  return <><PageHeading eyebrow="WORKSPACE HISTORY" title="Activity logs" description="Review recent events in your organization." /><section className="org-card org-page-card"><ActivityList activities={activities} /></section></>;
-}
-
-function ActivityList({ activities }) {
-  if (!activities.length) return <EmptyState icon="◷" title="No activity recorded" description="Workspace events will appear here when available." />;
-
-  return (
-    <div className="org-activity-list">
-      {activities.map((activity, index) => {
-        const date = activity.created_at || activity.createdAt;
-        return <div className="org-activity-item" key={activity._id || activity.id || index}><i /><div><strong>{activity.action || activity.event || activity.description || "Workspace activity"}</strong><span>{date ? new Date(date).toLocaleString() : "Date unavailable"}</span></div></div>;
-      })}
-    </div>
-  );
-}
-
-function BillingPage({ tenant }) {
-  return (
-    <>
-      <PageHeading eyebrow="PLAN & BILLING" title="Subscription" description="Review your current organization subscription." />
-      <section className="org-card org-page-card">
-        <div className="org-subscription">
-          <span className="org-eyebrow">CURRENT PLAN</span>
-          <h2>{tenant?.plan_name || tenant?.plan || "Free plan"}</h2>
-          <StatusBadge status={tenant?.subscription_status || "Not configured"} />
-          <p>Connect your billing backend to enable plan upgrades, payment history, invoices, and subscription management.</p>
-        </div>
-      </section>
-    </>
-  );
-}
-
-function BrandingPage({ branding, updateBranding, uploadLogo, saveBranding, resetBranding }) {
-  return (
-    <>
-      <PageHeading eyebrow="PERSONALIZE YOUR WORKSPACE" title="Branding studio" description="Set up your company's visual identity." />
-      <div className="org-branding-grid">
-        <section className="org-card org-page-card">
-          <CardHeader title="Brand identity" subtitle="Customize your workspace appearance" />
-          <FormField label="Company display name"><input value={branding.companyName} onChange={(e) => updateBranding("companyName", e.target.value)} placeholder="Your company name" /></FormField>
-          <FormField label="Organization logo">
-            <label className="org-logo-upload">{branding.logo ? <img src={branding.logo} alt="Logo preview" /> : <span>＋</span>}<div><strong>Choose a logo</strong><small>PNG, JPG or SVG · Maximum 2 MB</small></div><input type="file" accept="image/*" onChange={uploadLogo} /></label>
-          </FormField>
-          <div className="org-color-grid">
-            <FormField label="Primary color"><input type="color" value={branding.primary} onChange={(e) => updateBranding("primary", e.target.value)} /></FormField>
-            <FormField label="Secondary color"><input type="color" value={branding.secondary} onChange={(e) => updateBranding("secondary", e.target.value)} /></FormField>
-          </div>
-          <div className="org-modal-actions"><button className="org-btn org-btn-light" onClick={resetBranding}>Reset</button><button className="org-btn org-btn-primary" onClick={saveBranding}>Save branding</button></div>
-        </section>
-        <section className="org-card org-page-card">
-          <CardHeader title="Live preview" subtitle="Preview your workspace identity" />
-          <div className="org-brand-preview">
-            <div className="org-preview-header"><div>{branding.logo ? <img src={branding.logo} alt="" /> : "T"}</div><strong>{branding.companyName || "Your platform"}</strong><span>Workspace</span></div>
-            <div className="org-preview-body"><span>YOUR BUSINESS WORKSPACE</span><h2>Everything your team needs.</h2><p>A workspace designed around your organization.</p><button style={{ background: branding.primary }}>Open workspace →</button><div className="org-preview-gradient" style={{ background: `linear-gradient(110deg, ${branding.primary}, ${branding.secondary})` }} /></div>
-          </div>
-          <p className="org-muted-note">This preview is stored locally in your browser. A backend branding API is required to apply it to every organization member.</p>
-        </section>
-      </div>
-    </>
-  );
-}
-
-function SettingsPage({ user, userName, organizationName, tenant, onLogout }) {
-  return (
-    <>
-      <PageHeading eyebrow="ACCOUNT CONFIGURATION" title="Settings" description="Review your account and workspace information." />
-      <section className="org-card org-page-card">
-        <div className="org-info-grid">
-          <div className="org-info-item"><span>Account name</span><strong>{userName}</strong></div>
-          <div className="org-info-item"><span>Email address</span><strong>{user?.email || "Not available"}</strong></div>
-          <div className="org-info-item"><span>Account role</span><strong>{user?.role || "Organization owner"}</strong></div>
-          <div className="org-info-item"><span>Organization</span><strong>{organizationName}</strong></div>
-          <div className="org-info-item"><span>Workspace slug</span><strong>{tenant?.slug || "Not available"}</strong></div>
-          <div className="org-info-item"><span>Tenant status</span><strong>{tenant?.status || "Active"}</strong></div>
-        </div>
-        <div className="org-danger-zone"><div><h3>Sign out of TenantOS</h3><p>End your current authenticated session.</p></div><button onClick={onLogout}>Sign out</button></div>
-      </section>
-    </>
-  );
-}
-
-function StatusBadge({ status }) {
-  const value = String(status || "unknown").toLowerCase();
-  const type = value === "active" || value === "accepted" ? "success" : value === "pending" || value === "invited" ? "warning" : "neutral";
-  return <span className={`org-status ${type}`}>{status || "Unknown"}</span>;
-}
-
-function FormField({ label, children }) {
-  return <label className="org-form-field"><span>{label}</span>{children}</label>;
-}
-
-function Modal({ title, eyebrow, onClose, children }) {
-  return (
-    <div className="org-modal-overlay" onMouseDown={onClose}>
-      <section className="org-modal" onMouseDown={(event) => event.stopPropagation()}>
-        <div className="org-modal-heading"><div><span className="org-eyebrow">{eyebrow}</span><h2>{title}</h2></div><button onClick={onClose}>×</button></div>
-        {children}
-      </section>
-    </div>
-  );
-}
-
-function EmptyState({ icon, title, description }) {
-  return <div className="org-empty-state"><span>{icon}</span><strong>{title}</strong><p>{description}</p></div>;
-}
-
-export default OrganizationDashboard;
