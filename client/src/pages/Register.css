@@ -1,468 +1,820 @@
 
+/* ============================================================
+   TENANTOS — PREMIUM ENTERPRISE REGISTRATION
+   Design: Modern SaaS | Midnight Navy | Electric Blue | Cyan
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+/* ===================== DESIGN SYSTEM ===================== */
+
+:root {
+  --auth-navy: #091629;
+  --auth-navy-light: #102440;
+  --auth-navy-soft: #193454;
+
+  --auth-blue: #3268ed;
+  --auth-blue-dark: #2455d6;
+  --auth-blue-light: #6b96ff;
+
+  --auth-cyan: #16b9d4;
+  --auth-green: #16a779;
+  --auth-red: #dc5555;
+
+  --auth-text: #152238;
+  --auth-muted: #7b899d;
+  --auth-placeholder: #a3afbf;
+
+  --auth-border: #e5eaf2;
+  --auth-background: #f6f8fc;
+  --auth-white: #ffffff;
+
+  --auth-shadow:
+    0 20px 60px rgba(15, 35, 70, 0.09);
+
+  --auth-radius: 13px;
+}
+
+/* ===================== RESET ===================== */
+
 * {
   box-sizing: border-box;
 }
 
-.tenant-auth-page {
-  min-height: 100vh;
-  display: grid;
-  grid-template-columns: 0.95fr 1.05fr;
-  background: #f7f9fc;
-  color: #17243b;
-  font-family: Inter, Arial, sans-serif;
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
 }
 
-/* BRAND SECTION */
+body {
+  font-family: 'DM Sans', sans-serif;
+  color: var(--auth-text);
+  background: var(--auth-background);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+/* ===================== MAIN LAYOUT ===================== */
+
+.tenant-auth-page {
+  min-height: 100vh;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  background: var(--auth-white);
+}
+
+/* ============================================================
+   LEFT BRANDING PANEL
+   ============================================================ */
 
 .tenant-brand-section {
   position: relative;
+  min-height: 100vh;
+  padding: 55px 8%;
+  overflow: hidden;
   display: flex;
   align-items: center;
-  padding: 55px 9%;
-  background: linear-gradient(145deg, #101d35, #172e50);
-  color: #ffffff;
-  overflow: hidden;
-}
+  color: white;
 
-.tenant-brand-section::before,
-.tenant-brand-section::after {
-  content: "";
-  position: absolute;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 50%;
-  pointer-events: none;
+  background:
+    radial-gradient(
+      circle at 15% 15%,
+      rgba(22, 185, 212, 0.19),
+      transparent 32%
+    ),
+    radial-gradient(
+      circle at 90% 85%,
+      rgba(50, 104, 237, 0.28),
+      transparent 35%
+    ),
+    linear-gradient(
+      145deg,
+      #071321 0%,
+      #0c1d34 50%,
+      #102b4d 100%
+    );
 }
 
 .tenant-brand-section::before {
-  width: 480px;
-  height: 480px;
-  top: -220px;
-  right: -180px;
+  content: "";
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  top: -260px;
+  right: -280px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 35px rgba(255, 255, 255, 0.018),
+    0 0 0 75px rgba(255, 255, 255, 0.014);
+  pointer-events: none;
 }
 
 .tenant-brand-section::after {
-  width: 350px;
-  height: 350px;
-  bottom: -200px;
-  left: -150px;
+  content: "";
+  position: absolute;
+  width: 450px;
+  height: 450px;
+  bottom: -260px;
+  left: -200px;
+  border: 1px solid rgba(22, 185, 212, 0.13);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 35px rgba(22, 185, 212, 0.025),
+    0 0 0 75px rgba(22, 185, 212, 0.018);
+  pointer-events: none;
 }
 
 .tenant-brand-content {
-  width: 100%;
-  max-width: 540px;
-  margin: auto;
   position: relative;
-  z-index: 1;
+  z-index: 2;
+  width: 100%;
+  max-width: 570px;
+  margin: auto;
 }
 
-.tenant-logo,
-.tenant-mobile-logo {
+/* ===================== BRAND LOGO ===================== */
+
+.tenant-logo {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 23px;
-  font-weight: 750;
-  letter-spacing: -0.6px;
+  gap: 13px;
+  margin-bottom: 105px;
+  color: #ffffff;
+  font-family: 'Manrope', sans-serif;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -1px;
 }
 
 .tenant-logo-icon {
-  width: 42px;
-  height: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #37a6dc;
-  border-radius: 12px;
+  width: 47px;
+  height: 47px;
+  display: grid;
+  place-items: center;
+
   color: white;
+  font-family: 'Manrope', sans-serif;
   font-size: 25px;
   font-weight: 800;
+
+  border-radius: 14px;
+
+  background:
+    linear-gradient(
+      135deg,
+      #4b83ff,
+      #16b9d4
+    );
+
+  box-shadow:
+    0 9px 25px rgba(50, 104, 237, 0.35);
 }
+
+/* ===================== BRAND HEADING ===================== */
 
 .tenant-brand-heading {
-  margin-top: 85px;
+  max-width: 520px;
 }
 
-.tenant-eyebrow,
-.tenant-welcome-label {
-  display: inline-block;
-  color: #36a9df;
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 2px;
+.tenant-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+
+  margin-bottom: 25px;
+  padding: 9px 14px;
+
+  color: #8fb4ff;
+  background: rgba(76, 131, 255, 0.11);
+  border: 1px solid rgba(116, 157, 255, 0.2);
+  border-radius: 30px;
+
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+}
+
+.tenant-eyebrow::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--auth-cyan);
+  box-shadow: 0 0 0 4px rgba(22, 185, 212, 0.13);
 }
 
 .tenant-brand-heading h1 {
-  margin: 20px 0;
-  font-size: clamp(36px, 4vw, 53px);
-  line-height: 1.18;
-  letter-spacing: -1.8px;
-  font-weight: 750;
+  margin: 0;
+
+  color: #ffffff;
+
+  font-family: 'Manrope', sans-serif;
+  font-size: clamp(39px, 4.2vw, 57px);
+  font-weight: 800;
+
+  letter-spacing: -2.5px;
+  line-height: 1.16;
 }
 
 .tenant-brand-heading h1 span {
-  color: #4ab6e9;
+  color: transparent;
+
+  background:
+    linear-gradient(
+      100deg,
+      #74a3ff,
+      #28d0dc
+    );
+
+  background-clip: text;
+  -webkit-background-clip: text;
 }
 
 .tenant-brand-heading p {
-  max-width: 440px;
-  color: #c0cede;
+  max-width: 450px;
+  margin: 24px 0 0;
+
+  color: #a9bad0;
+
   font-size: 15px;
   line-height: 1.9;
 }
 
+/* ============================================================
+   FEATURE LIST
+   ============================================================ */
+
 .tenant-feature-list {
-  display: grid;
-  gap: 27px;
-  margin-top: 65px;
+  margin-top: 53px;
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
 }
 
 .tenant-feature {
   display: flex;
   align-items: flex-start;
-  gap: 18px;
+  gap: 17px;
 }
 
 .tenant-feature-icon {
-  min-width: 43px;
-  height: 43px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  border-radius: 11px;
-  background: rgba(65, 171, 222, 0.13);
-  border: 1px solid rgba(65, 171, 222, 0.2);
-  color: #4ab6e9;
-  font-size: 13px;
-  font-weight: 700;
+  flex-shrink: 0;
+
+  width: 42px;
+  height: 42px;
+
+  display: grid;
+  place-items: center;
+
+  color: #83aaff;
+
+  border: 1px solid rgba(122, 164, 255, 0.22);
+  border-radius: 12px;
+
+  background: rgba(76, 131, 255, 0.1);
+
+  font-family: 'Manrope', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .tenant-feature h3 {
-  margin: 2px 0 6px;
-  font-size: 15px;
-  font-weight: 650;
+  margin: 1px 0 6px;
+
+  color: #f2f6ff;
+
+  font-family: 'Manrope', sans-serif;
+  font-size: 14px;
+  font-weight: 800;
 }
 
 .tenant-feature p {
   margin: 0;
-  color: #aebed0;
-  font-size: 13px;
-  line-height: 1.6;
+
+  color: #91a5bf;
+
+  font-size: 12px;
+  line-height: 1.7;
 }
+
+/* ===================== BRAND FOOTER ===================== */
 
 .tenant-brand-footer {
+  margin-top: 75px;
+  padding-top: 23px;
+
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 15px;
-  margin-top: 85px;
-  padding-top: 22px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  color: #9eafc3;
+
+  border-top: 1px solid rgba(255, 255, 255, 0.11);
+
+  color: #7187a3;
   font-size: 11px;
+  font-weight: 500;
 }
 
-/* AUTH SECTION */
+/* ============================================================
+   RIGHT AUTHENTICATION PANEL
+   ============================================================ */
 
 .tenant-auth-section {
+  min-height: 100vh;
+  padding: 55px 8%;
+
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 45px 7%;
-  min-width: 0;
+
+  background:
+    radial-gradient(
+      circle at 100% 0%,
+      rgba(50, 104, 237, 0.035),
+      transparent 32%
+    ),
+    #ffffff;
 }
 
 .tenant-auth-container {
   width: 100%;
-  max-width: 470px;
-  padding: 20px 0;
+  max-width: 465px;
+  margin: auto;
 }
+
+/* ===================== MOBILE LOGO ===================== */
 
 .tenant-mobile-logo {
   display: none;
-  color: #17243b;
+  align-items: center;
+  gap: 11px;
+
+  margin-bottom: 45px;
+
+  color: var(--auth-navy);
+
+  font-family: 'Manrope', sans-serif;
+  font-size: 22px;
+  font-weight: 800;
 }
 
+.tenant-mobile-logo .tenant-logo-icon {
+  width: 41px;
+  height: 41px;
+  font-size: 22px;
+}
+
+/* ===================== AUTH HEADER ===================== */
+
 .tenant-auth-header {
-  margin-bottom: 25px;
+  margin-bottom: 32px;
+}
+
+.tenant-welcome-label {
+  display: inline-block;
+  margin-bottom: 15px;
+
+  color: var(--auth-blue);
+
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.3px;
 }
 
 .tenant-auth-header h2 {
-  margin: 13px 0 9px;
-  color: #17243b;
-  font-size: 29px;
-  font-weight: 750;
-  letter-spacing: -0.8px;
+  margin: 0;
+
+  color: var(--auth-navy);
+
+  font-family: 'Manrope', sans-serif;
+  font-size: 34px;
+  font-weight: 800;
+
+  letter-spacing: -1.4px;
+  line-height: 1.25;
 }
 
 .tenant-auth-header p {
-  margin: 0;
-  color: #758197;
-  font-size: 14px;
-  line-height: 1.7;
-}
+  margin: 12px 0 0;
 
-/* TABS */
+  color: var(--auth-muted);
 
-.tenant-auth-tabs {
-  display: flex;
-  gap: 5px;
-  padding: 5px;
-  margin-bottom: 25px;
-  background: #edf1f6;
-  border-radius: 10px;
-}
-
-.tenant-auth-tabs button {
-  flex: 1;
-  padding: 12px 10px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: #69768a;
   font-size: 13px;
-  font-weight: 650;
-  cursor: pointer;
-  transition: 0.2s ease;
+  line-height: 1.8;
 }
 
-.tenant-auth-tabs button.active {
-  background: #ffffff;
-  color: #176da7;
-  box-shadow: 0 2px 8px rgba(22, 45, 76, 0.08);
-}
-
-/* FORM */
+/* ============================================================
+   REGISTRATION FORM
+   ============================================================ */
 
 .tenant-auth-form {
+  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 17px;
+  gap: 19px;
 }
 
 .tenant-form-group {
+  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-width: 0;
+  gap: 9px;
 }
 
 .tenant-form-group label {
-  color: #28364d;
-  font-size: 13px;
-  font-weight: 650;
+  color: #26364c;
+
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1px;
 }
+
+/* ===================== INPUTS ===================== */
 
 .tenant-form-group input,
 .tenant-form-group select {
   width: 100%;
-  height: 47px;
-  padding: 0 14px;
-  border: 1px solid #dce3ed;
-  border-radius: 8px;
+  height: 51px;
+  padding: 0 15px;
+
   outline: none;
+
+  color: #192a40;
   background: #ffffff;
-  color: #25344a;
-  font-family: inherit;
+
+  border: 1px solid #dfe6ef;
+  border-radius: var(--auth-radius);
+
+  font-family: 'DM Sans', sans-serif;
   font-size: 13px;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  font-weight: 500;
+
+  transition:
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    background 0.22s ease;
 }
 
 .tenant-form-group input::placeholder {
-  color: #a5afbd;
+  color: var(--auth-placeholder);
+  font-weight: 400;
+}
+
+.tenant-form-group input:hover,
+.tenant-form-group select:hover {
+  border-color: #bdcce3;
 }
 
 .tenant-form-group input:focus,
 .tenant-form-group select:focus {
-  border-color: #269bd3;
-  box-shadow: 0 0 0 3px rgba(38, 155, 211, 0.1);
+  border-color: var(--auth-blue);
+
+  background: #ffffff;
+
+  box-shadow:
+    0 0 0 4px rgba(50, 104, 237, 0.09);
 }
 
 .tenant-form-group select {
   cursor: pointer;
+  appearance: none;
+
+  padding-right: 40px;
+
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2368798f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  background-repeat: no-repeat;
+  background-position: right 15px center;
 }
+
+.tenant-form-group select:invalid {
+  color: var(--auth-placeholder);
+}
+
+.tenant-form-group select option {
+  color: var(--auth-text);
+  background: white;
+}
+
+/* ===================== HELPER TEXT ===================== */
 
 .tenant-form-group small {
-  color: #8792a3;
-  font-size: 11px;
-  line-height: 1.5;
+  display: block;
+  margin-top: 1px;
+
+  color: #8997aa;
+
+  font-size: 10px;
+  line-height: 1.6;
 }
 
-.optional-label {
-  float: right;
-  color: #8792a3;
-  font-size: 11px;
-  font-weight: 400;
+/* Workspace ID */
+
+.tenant-form-group small:not(:empty) {
+  overflow-wrap: anywhere;
 }
 
-/* PASSWORD */
+/* ============================================================
+   PASSWORD FIELD
+   ============================================================ */
 
 .tenant-password-wrapper {
   position: relative;
-  display: flex;
-  align-items: center;
+  width: 100%;
 }
 
 .tenant-password-wrapper input {
-  padding-right: 65px;
+  padding-right: 76px;
 }
 
 .tenant-password-toggle {
   position: absolute;
+  top: 50%;
   right: 13px;
-  padding: 6px;
+
+  transform: translateY(-50%);
+
+  padding: 6px 8px;
+
   border: none;
+  border-radius: 7px;
+
+  color: var(--auth-blue);
   background: transparent;
-  color: #1687c1;
-  font-size: 12px;
-  font-weight: 650;
-  cursor: pointer;
+
+  font-size: 11px;
+  font-weight: 800;
+
+  transition: all 0.2s ease;
 }
 
-/* LOGIN OPTIONS */
-
-.tenant-form-options {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+.tenant-password-toggle:hover {
+  color: var(--auth-blue-dark);
+  background: #edf3ff;
 }
 
-.tenant-remember {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #6d788a;
-  font-size: 12px;
-  cursor: pointer;
+.tenant-password-toggle:focus-visible {
+  outline: 2px solid var(--auth-blue);
+  outline-offset: 2px;
 }
 
-.tenant-remember input {
-  accent-color: #168dcc;
-}
-
-.tenant-forgot {
-  color: #1687c1;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-/* MESSAGES */
+/* ============================================================
+   ERROR & SUCCESS MESSAGES
+   ============================================================ */
 
 .tenant-message {
-  padding: 12px 14px;
-  border-radius: 8px;
+  padding: 13px 15px;
+
+  border-radius: 11px;
+
   font-size: 12px;
-  line-height: 1.6;
+  font-weight: 600;
+  line-height: 1.7;
+
+  animation: messageAppear 0.25s ease;
 }
 
 .tenant-error {
-  background: #fff0f0;
-  border: 1px solid #ffd4d4;
-  color: #c53c3c;
+  color: #b93838;
+
+  border: 1px solid #f4d1d1;
+
+  background:
+    linear-gradient(
+      135deg,
+      #fff5f5,
+      #fffafa
+    );
 }
 
 .tenant-success {
-  background: #eaf8ef;
-  border: 1px solid #c8ecd4;
-  color: #247c46;
+  color: #117a59;
+
+  border: 1px solid #c9eddf;
+
+  background:
+    linear-gradient(
+      135deg,
+      #edfff7,
+      #f8fffb
+    );
 }
 
-/* SUBMIT BUTTON */
+@keyframes messageAppear {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ============================================================
+   SUBMIT BUTTON
+   ============================================================ */
 
 .tenant-submit-button {
+  position: relative;
+
   width: 100%;
-  min-height: 49px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 12px;
+  min-height: 54px;
   margin-top: 5px;
-  padding: 12px 18px;
+  padding: 0 20px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+
   border: none;
-  border-radius: 8px;
-  background: #167eb8;
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s, transform 0.2s;
-}
+  border-radius: 12px;
 
-.tenant-submit-button:hover:not(:disabled) {
-  background: #10699d;
-  transform: translateY(-1px);
-}
+  color: white;
 
-.tenant-submit-button:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
+  background:
+    linear-gradient(
+      110deg,
+      #3268ed,
+      #2455d6
+    );
+
+  box-shadow:
+    0 9px 22px rgba(50, 104, 237, 0.23);
+
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.15px;
+
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    background 0.25s ease;
 }
 
 .tenant-submit-button span {
   font-size: 19px;
+  font-weight: 500;
+  transition: transform 0.2s ease;
 }
 
-/* BOTTOM */
+.tenant-submit-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+
+  box-shadow:
+    0 14px 28px rgba(50, 104, 237, 0.31);
+
+  background:
+    linear-gradient(
+      110deg,
+      #2455d6,
+      #1748c7
+    );
+}
+
+.tenant-submit-button:hover:not(:disabled) span {
+  transform: translateX(5px);
+}
+
+.tenant-submit-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.tenant-submit-button:disabled {
+  background: #8aa7e9;
+  box-shadow: none;
+}
+
+/* ============================================================
+   LOGIN REDIRECT
+   ============================================================ */
 
 .tenant-auth-bottom {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
   margin-top: 25px;
-  color: #788497;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+
+  color: #8491a4;
+
   font-size: 12px;
+  font-weight: 500;
 }
 
 .tenant-auth-bottom button {
-  padding: 0;
+  padding: 4px 5px;
+
   border: none;
   background: transparent;
-  color: #1687c1;
+
+  color: var(--auth-blue);
+
   font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
+  font-weight: 800;
+
+  transition: color 0.2s ease;
 }
 
+.tenant-auth-bottom button:hover:not(:disabled) {
+  color: var(--auth-blue-dark);
+  text-decoration: underline;
+}
+
+/* ============================================================
+   SECURITY NOTE
+   ============================================================ */
+
 .tenant-security-note {
+  margin-top: 35px;
+  padding-top: 20px;
+
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  margin-top: 28px;
-  color: #929eae;
-  font-size: 11px;
+  gap: 9px;
+
+  border-top: 1px solid #edf0f5;
+
+  color: #99a5b5;
+
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
 }
 
 .tenant-security-note span {
-  color: #1687c1;
-  font-size: 18px;
+  color: var(--auth-green);
+  font-size: 17px;
 }
 
-/* RESPONSIVE */
+/* ============================================================
+   TABLET RESPONSIVENESS
+   ============================================================ */
 
-@media (max-width: 1000px) {
+@media (max-width: 1050px) {
   .tenant-auth-page {
     grid-template-columns: 0.85fr 1.15fr;
   }
 
   .tenant-brand-section {
-    padding: 40px 7%;
-  }
-
-  .tenant-brand-heading h1 {
-    font-size: 39px;
+    padding: 45px 7%;
   }
 
   .tenant-auth-section {
-    padding: 35px 6%;
+    padding: 45px 6%;
+  }
+
+  .tenant-logo {
+    margin-bottom: 75px;
+  }
+
+  .tenant-brand-heading h1 {
+    font-size: 43px;
+  }
+
+  .tenant-feature-list {
+    margin-top: 40px;
+  }
+
+  .tenant-brand-footer {
+    margin-top: 55px;
   }
 }
 
-@media (max-width: 760px) {
+/* ============================================================
+   MOBILE RESPONSIVENESS
+   ============================================================ */
+
+@media (max-width: 768px) {
   .tenant-auth-page {
-    display: block;
     min-height: 100vh;
+    display: block;
+    background: #f7f9fd;
   }
 
   .tenant-brand-section {
@@ -472,12 +824,31 @@
   .tenant-auth-section {
     min-height: 100vh;
     padding: 35px 22px;
+
+    display: flex;
     align-items: flex-start;
+    justify-content: center;
+
+    background:
+      radial-gradient(
+        circle at 100% 0%,
+        rgba(50, 104, 237, 0.07),
+        transparent 35%
+      ),
+      #f7f9fd;
   }
 
   .tenant-auth-container {
     max-width: 480px;
-    margin: auto;
+    padding: 30px 25px;
+
+    border: 1px solid #edf0f6;
+    border-radius: 22px;
+
+    background: white;
+
+    box-shadow:
+      0 15px 50px rgba(15, 35, 70, 0.07);
   }
 
   .tenant-mobile-logo {
@@ -486,25 +857,81 @@
   }
 
   .tenant-auth-header h2 {
-    font-size: 26px;
+    font-size: 30px;
+  }
+
+  .tenant-auth-header {
+    margin-bottom: 28px;
+  }
+
+  .tenant-auth-form {
+    gap: 17px;
+  }
+
+  .tenant-security-note {
+    margin-top: 28px;
   }
 }
 
+/* ============================================================
+   SMALL MOBILE
+   ============================================================ */
+
 @media (max-width: 420px) {
   .tenant-auth-section {
-    padding: 25px 17px;
+    padding: 15px 12px;
+  }
+
+  .tenant-auth-container {
+    padding: 25px 19px;
+    border-radius: 18px;
+  }
+
+  .tenant-mobile-logo {
+    margin-bottom: 30px;
   }
 
   .tenant-auth-header h2 {
-    font-size: 23px;
+    font-size: 27px;
   }
 
-  .tenant-auth-tabs button {
+  .tenant-auth-header p {
     font-size: 12px;
-    padding: 11px 5px;
   }
 
-  .tenant-brand-footer {
-    flex-direction: column;
+  .tenant-form-group input,
+  .tenant-form-group select {
+    height: 49px;
+    font-size: 12px;
+  }
+
+  .tenant-submit-button {
+    min-height: 51px;
+  }
+
+  .tenant-auth-bottom {
+    font-size: 11px;
+  }
+}
+
+/* ============================================================
+   ACCESSIBILITY
+   ============================================================ */
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid rgba(50, 104, 237, 0.55);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
