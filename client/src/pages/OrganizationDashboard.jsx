@@ -4,7 +4,9 @@ import {
   LayoutDashboard, Users, Shield, Mail, Building2, Activity,
   Palette, CreditCard, Settings, Menu, X, Search, RefreshCw,
   Plus, Pencil, Trash2, Send, Clock, CheckCircle, AlertCircle,
-  LogOut, Eye, EyeOff, Copy, ChevronRight, UserPlus
+  LogOut, Eye, EyeOff, ChevronRight, UserPlus, ArrowUpRight,
+  Globe, Phone, CalendarDays, LockKeyhole, Sparkles,
+  MoreHorizontal, CircleHelp, BriefcaseBusiness
 } from "lucide-react";
 import "./OrganizationDashboard.css";
 
@@ -19,6 +21,7 @@ const getToken = () =>
 
 async function api(path, options = {}) {
   const token = getToken();
+
   const response = await fetch(`${API}${path}`, {
     ...options,
     headers: {
@@ -41,7 +44,10 @@ async function api(path, options = {}) {
 }
 
 const unwrap = (result, key) =>
-  result?.data?.[key] ?? result?.[key] ?? result?.data ?? [];
+  result?.data?.[key] ??
+  result?.[key] ??
+  result?.data ??
+  [];
 
 const DEFAULT_NAV = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -65,14 +71,25 @@ const PERMISSIONS = [
 ];
 
 const EMPTY_ORG = {
-  name: "", industry: "", company_size: "", website: "",
-  contact_email: "", phone: "", address: "", status: "ACTIVE"
+  name: "",
+  industry: "",
+  company_size: "",
+  website: "",
+  contact_email: "",
+  phone: "",
+  address: "",
+  status: "ACTIVE"
 };
 
 const EMPTY_EMAIL = {
-  provider: "gmail", senderName: "", senderEmail: "",
-  smtpHost: "smtp.gmail.com", smtpPort: 587,
-  smtpSecure: false, smtpUsername: "", smtpPassword: ""
+  provider: "gmail",
+  senderName: "",
+  senderEmail: "",
+  smtpHost: "smtp.gmail.com",
+  smtpPort: 587,
+  smtpSecure: false,
+  smtpUsername: "",
+  smtpPassword: ""
 };
 
 function Field({ label, children }) {
@@ -105,8 +122,16 @@ function Modal({ title, onClose, children }) {
     <div className="od-modal-backdrop" onMouseDown={onClose}>
       <div className="od-modal" onMouseDown={e => e.stopPropagation()}>
         <div className="od-modal-head">
-          <h2>{title}</h2>
-          <button className="od-icon-btn" onClick={onClose}>
+          <div>
+            <span className="od-modal-eyebrow">TENANTOS WORKSPACE</span>
+            <h2>{title}</h2>
+          </div>
+          <button
+            type="button"
+            className="od-icon-btn"
+            onClick={onClose}
+            aria-label="Close modal"
+          >
             <X size={19} />
           </button>
         </div>
@@ -117,7 +142,130 @@ function Modal({ title, onClose, children }) {
 }
 
 function Empty({ text }) {
-  return <div className="od-empty">{text}</div>;
+  return (
+    <div className="od-empty">
+      <div className="od-empty-icon">
+        <BriefcaseBusiness size={22} />
+      </div>
+      <strong>{text}</strong>
+    </div>
+  );
+}
+
+function BrandIllustration() {
+  return (
+    <svg
+      className="od-brand-illustration"
+      viewBox="0 0 440 270"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      role="img"
+      aria-label="Connected organization dashboard illustration"
+    >
+      <defs>
+        <linearGradient id="od-card" x1="48" y1="40" x2="370" y2="250">
+          <stop stopColor="#FFFFFF" />
+          <stop offset="1" stopColor="#EAF2FF" />
+        </linearGradient>
+        <linearGradient id="od-blue" x1="120" y1="80" x2="330" y2="220">
+          <stop stopColor="#3986FF" />
+          <stop offset="1" stopColor="#1556C0" />
+        </linearGradient>
+        <linearGradient id="od-cyan" x1="0" y1="0" x2="1" y2="1">
+          <stop stopColor="#72D8FF" />
+          <stop offset="1" stopColor="#3689FF" />
+        </linearGradient>
+        <filter id="od-shadow" x="0" y="0" width="440" height="290">
+          <feGaussianBlur stdDeviation="12" />
+        </filter>
+      </defs>
+
+      <ellipse cx="220" cy="235" rx="170" ry="18" fill="#071D46" opacity=".16" filter="url(#od-shadow)" />
+
+      <circle cx="350" cy="48" r="30" fill="#58B8FF" opacity=".13" />
+      <circle cx="78" cy="200" r="22" fill="#58B8FF" opacity=".12" />
+      <circle cx="380" cy="190" r="12" fill="#FFFFFF" opacity=".2" />
+
+      <path d="M100 118C135 70 178 66 220 96C264 128 294 128 337 89" stroke="#78C8FF" strokeWidth="2" strokeDasharray="5 7" />
+
+      <rect x="91" y="45" width="260" height="177" rx="17" fill="#082957" opacity=".13" />
+      <rect x="83" y="36" width="260" height="177" rx="17" fill="url(#od-card)" />
+
+      <rect x="83" y="36" width="260" height="34" rx="17" fill="#F4F7FC" />
+      <path d="M83 53V70H343V53" fill="#F4F7FC" />
+      <circle cx="101" cy="53" r="4" fill="#FF7777" />
+      <circle cx="114" cy="53" r="4" fill="#FFCA6B" />
+      <circle cx="127" cy="53" r="4" fill="#5ACB99" />
+
+      <rect x="101" y="84" width="80" height="9" rx="4.5" fill="#D5E1F2" />
+      <rect x="101" y="101" width="46" height="6" rx="3" fill="#E5ECF6" />
+
+      <rect x="101" y="124" width="66" height="58" rx="9" fill="#EDF4FF" />
+      <rect x="178" y="124" width="66" height="58" rx="9" fill="#EDF4FF" />
+      <rect x="255" y="124" width="66" height="58" rx="9" fill="#EDF4FF" />
+
+      <rect x="112" y="135" width="22" height="5" rx="2.5" fill="#A9BFDF" />
+      <rect x="112" y="148" width="36" height="13" rx="4" fill="#3C82E8" />
+      <rect x="189" y="135" width="22" height="5" rx="2.5" fill="#A9BFDF" />
+      <rect x="189" y="148" width="36" height="13" rx="4" fill="#24B6C7" />
+      <rect x="266" y="135" width="22" height="5" rx="2.5" fill="#A9BFDF" />
+      <rect x="266" y="148" width="36" height="13" rx="4" fill="#7C6DE7" />
+
+      <rect x="101" y="192" width="220" height="5" rx="2.5" fill="#DFE7F2" />
+
+      <rect x="43" y="108" width="93" height="73" rx="13" fill="url(#od-blue)" />
+      <circle cx="89" cy="130" r="12" fill="#FFFFFF" opacity=".22" />
+      <path d="M82 130L87 135L97 124" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="61" y="151" width="57" height="5" rx="2.5" fill="#FFFFFF" opacity=".8" />
+      <rect x="69" y="161" width="41" height="4" rx="2" fill="#FFFFFF" opacity=".45" />
+
+      <rect x="281" y="8" width="112" height="65" rx="13" fill="#FFFFFF" />
+      <circle cx="302" cy="30" r="10" fill="#E5F2FF" />
+      <path d="M297 30L301 34L308 26" stroke="#2778D7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="319" y="26" width="56" height="6" rx="3" fill="#B8CBE4" />
+      <rect x="297" y="49" width="78" height="5" rx="2.5" fill="#E1EAF5" />
+
+      <rect x="288" y="158" width="108" height="75" rx="14" fill="#FFFFFF" />
+      <circle cx="312" cy="183" r="13" fill="#E5F2FF" />
+      <path d="M306 183H318M312 177V189" stroke="#347DD8" strokeWidth="2.5" strokeLinecap="round" />
+      <rect x="333" y="177" width="43" height="6" rx="3" fill="#B8CBE4" />
+      <rect x="304" y="207" width="73" height="5" rx="2.5" fill="#E1EAF5" />
+      <rect x="304" y="217" width="50" height="5" rx="2.5" fill="#E1EAF5" />
+
+      <circle cx="214" cy="16" r="6" fill="#6BD4FF" />
+      <circle cx="30" cy="66" r="5" fill="#FFFFFF" opacity=".7" />
+      <path d="M370 111L375 116L385 104" stroke="#8AD8FF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function StatCard({ icon: Icon, label, value, detail, tone }) {
+  return (
+    <article className="od-stat-card">
+      <div className={`od-stat-icon ${tone}`}>
+        <Icon size={21} />
+      </div>
+      <div className="od-stat-content">
+        <span>{label}</span>
+        <strong>{value}</strong>
+        <small>{detail}</small>
+      </div>
+      <span className="od-stat-decoration"><ArrowUpRight size={17} /></span>
+    </article>
+  );
+}
+
+function SectionHeading({ eyebrow, title, description, action }) {
+  return (
+    <div className="od-section-heading">
+      <div>
+        {eyebrow && <span className="od-eyebrow">{eyebrow}</span>}
+        <h2>{title}</h2>
+        {description && <p>{description}</p>}
+      </div>
+      {action}
+    </div>
+  );
 }
 
 export default function OrganizationDashboard() {
@@ -143,16 +291,23 @@ export default function OrganizationDashboard() {
   const [editingOrg, setEditingOrg] = useState(false);
 
   const [memberForm, setMemberForm] = useState({
-    firstName: "", lastName: "", email: "", password: ""
+    firstName: "",
+    lastName: "",
+    email: "",
+    password: ""
   });
 
   const [roleForm, setRoleForm] = useState({
-    name: "", description: "", color: "#4169e1",
+    name: "",
+    description: "",
+    color: "#4169e1",
     permissions: ["profile"]
   });
 
   const [inviteForm, setInviteForm] = useState({
-    name: "", email: "", roleId: ""
+    name: "",
+    email: "",
+    roleId: ""
   });
 
   const [emailForm, setEmailForm] = useState(EMPTY_EMAIL);
@@ -178,25 +333,28 @@ export default function OrganizationDashboard() {
     window.setTimeout(() => setNotice(""), 3500);
   };
 
-  const fail = error => {
-    setError(error.message || "Something went wrong.");
+  const fail = err => {
+    setError(err.message || "Something went wrong.");
     setNotice("");
   };
 
   const loadOrganizations = useCallback(async () => {
     const result = await api("/organizations?limit=100");
+
     const list = Array.isArray(result.data)
       ? result.data
-      : result.data?.organizations || [];
+      : result.data?.organizations || result.organizations || [];
 
     setOrganizations(list);
 
     if (list.length) {
-      const selected = list.find(item => String(item.id || item._id) === organizationId)
-        || list[0];
+      const selected =
+        list.find(item => String(item.id || item._id) === organizationId) ||
+        list[0];
 
       const id = String(selected.id || selected._id);
       setOrganizationId(id);
+
       setOrganization({
         name: selected.name || "",
         industry: selected.industry || "",
@@ -213,22 +371,25 @@ export default function OrganizationDashboard() {
   const loadUsers = useCallback(async () => {
     const result = await api("/users?limit=100");
     const data = result.data?.users || result.users || [];
-    setUsers(data);
+    setUsers(Array.isArray(data) ? data : []);
   }, []);
 
   const loadRoles = useCallback(async () => {
     const result = await api("/organizations/roles");
-    setRoles(unwrap(result, "roles"));
+    const data = unwrap(result, "roles");
+    setRoles(Array.isArray(data) ? data : []);
   }, []);
 
   const loadInvitations = useCallback(async () => {
     const result = await api("/organizations/invitations");
-    setInvitations(unwrap(result, "invitations"));
+    const data = unwrap(result, "invitations");
+    setInvitations(Array.isArray(data) ? data : []);
   }, []);
 
   const loadEmailSettings = useCallback(async () => {
     const result = await api("/organizations/email-settings");
-    const settings = result.settings || null;
+    const settings = result.settings || result.data?.settings || null;
+
     setEmailSettings(settings);
 
     if (settings) {
@@ -249,21 +410,22 @@ export default function OrganizationDashboard() {
     try {
       if (target === "overview") {
         await Promise.all([
-          loadOrganizations(), loadUsers(), loadRoles(), loadInvitations()
+          loadOrganizations(),
+          loadUsers(),
+          loadRoles(),
+          loadInvitations(),
+          loadEmailSettings()
         ]);
       } else if (target === "members") {
         await loadUsers();
       } else if (target === "roles") {
         await loadRoles();
       } else if (target === "invitations") {
-        await Promise.all([loadInvitations(), loadRoles()]);
+        await Promise.all([loadInvitations(), loadRoles(), loadEmailSettings()]);
       } else if (target === "organization") {
         await loadOrganizations();
       } else if (target === "email") {
         await loadEmailSettings();
-      } else if (target === "activity") {
-        // Audit Logs section is retained. No audit endpoint was present
-        // in the supplied organization route file.
       }
     } catch (err) {
       fail(err);
@@ -271,8 +433,12 @@ export default function OrganizationDashboard() {
       setLoading(false);
     }
   }, [
-    page, loadOrganizations, loadUsers, loadRoles,
-    loadInvitations, loadEmailSettings
+    page,
+    loadOrganizations,
+    loadUsers,
+    loadRoles,
+    loadInvitations,
+    loadEmailSettings
   ]);
 
   useEffect(() => {
@@ -283,6 +449,7 @@ export default function OrganizationDashboard() {
     setPage(id);
     setMobileOpen(false);
     setError("");
+    setSearch("");
   };
 
   const refresh = () => loadPageData(page);
@@ -291,14 +458,19 @@ export default function OrganizationDashboard() {
 
   const openMemberModal = user => {
     setEditingUser(user || null);
+
     setMemberForm(user ? {
       firstName: user.first_name || "",
       lastName: user.last_name || "",
       email: user.email || "",
       password: ""
     } : {
-      firstName: "", lastName: "", email: "", password: ""
+      firstName: "",
+      lastName: "",
+      email: "",
+      password: ""
     });
+
     setModal("member");
   };
 
@@ -308,19 +480,21 @@ export default function OrganizationDashboard() {
 
     try {
       if (editingUser) {
-        await api(`/users/${editingUser.id}`, {
+        await api(`/users/${editingUser.id || editingUser._id}`, {
           method: "PUT",
           body: JSON.stringify({
             firstName: memberForm.firstName,
             lastName: memberForm.lastName
           })
         });
+
         notify("Member updated successfully.");
       } else {
         await api("/users", {
           method: "POST",
           body: JSON.stringify(memberForm)
         });
+
         notify("Member created successfully.");
       }
 
@@ -337,7 +511,10 @@ export default function OrganizationDashboard() {
     if (!window.confirm(`Deactivate ${user.email}?`)) return;
 
     try {
-      await api(`/users/${user.id}`, { method: "DELETE" });
+      await api(`/users/${user.id || user._id}`, {
+        method: "DELETE"
+      });
+
       notify("Member deactivated.");
       await loadUsers();
     } catch (err) {
@@ -349,15 +526,19 @@ export default function OrganizationDashboard() {
 
   const openRoleModal = role => {
     setEditingRole(role || null);
+
     setRoleForm(role ? {
       name: role.name || "",
       description: role.description || "",
       color: role.color || "#4169e1",
       permissions: role.permissions || ["profile"]
     } : {
-      name: "", description: "", color: "#4169e1",
+      name: "",
+      description: "",
+      color: "#4169e1",
       permissions: ["profile"]
     });
+
     setModal("role");
   };
 
@@ -406,6 +587,7 @@ export default function OrganizationDashboard() {
       await api(`/organizations/roles/${role.id || role._id}`, {
         method: "DELETE"
       });
+
       notify("Role deleted.");
       await loadRoles();
     } catch (err) {
@@ -444,8 +626,12 @@ export default function OrganizationDashboard() {
     try {
       await api(
         `/organizations/invitations/${invitation.id || invitation._id}/resend`,
-        { method: "POST", body: JSON.stringify({}) }
+        {
+          method: "POST",
+          body: JSON.stringify({})
+        }
       );
+
       notify("Invitation resent successfully.");
       await loadInvitations();
     } catch (err) {
@@ -461,6 +647,7 @@ export default function OrganizationDashboard() {
         `/organizations/invitations/${invitation.id || invitation._id}`,
         { method: "DELETE" }
       );
+
       notify("Invitation cancelled.");
       await loadInvitations();
     } catch (err) {
@@ -489,6 +676,7 @@ export default function OrganizationDashboard() {
           method: "PUT",
           body: JSON.stringify(organization)
         });
+
         notify("Organization updated.");
       }
 
@@ -540,7 +728,10 @@ export default function OrganizationDashboard() {
     if (!window.confirm("Remove your email configuration?")) return;
 
     try {
-      await api("/organizations/email-settings", { method: "DELETE" });
+      await api("/organizations/email-settings", {
+        method: "DELETE"
+      });
+
       setEmailSettings(null);
       setEmailForm(EMPTY_EMAIL);
       notify("Email configuration removed.");
@@ -549,143 +740,406 @@ export default function OrganizationDashboard() {
     }
   };
 
-  // FILTERING
+  // FILTERING AND STATS
 
   const filteredUsers = useMemo(() => {
     const q = search.toLowerCase();
+
     return users.filter(user =>
-      `${user.first_name} ${user.last_name} ${user.email}`
-        .toLowerCase().includes(q)
+      `${user.first_name || ""} ${user.last_name || ""} ${user.email || ""}`
+        .toLowerCase()
+        .includes(q)
     );
   }, [users, search]);
 
   const filteredInvitations = useMemo(() => {
     const q = search.toLowerCase();
+
     return invitations.filter(item =>
-      `${item.name} ${item.email} ${item.roleName}`
-        .toLowerCase().includes(q)
+      `${item.name || ""} ${item.email || ""} ${item.roleName || ""}`
+        .toLowerCase()
+        .includes(q)
     );
   }, [invitations, search]);
 
-  const activeUsers = users.filter(user => user.status === "ACTIVE").length;
-  const pendingInvitations = invitations.filter(
-    item => item.status === "pending"
+  const activeUsers = users.filter(
+    user => String(user.status).toUpperCase() === "ACTIVE"
   ).length;
 
-  const title = DEFAULT_NAV.find(item => item.id === page)?.label || "Dashboard";
+  const pendingInvitations = invitations.filter(
+    item => String(item.status).toLowerCase() === "pending"
+  ).length;
+
+  const acceptedInvitations = invitations.filter(
+    item => String(item.status).toLowerCase() === "accepted"
+  ).length;
+
+  const title =
+    DEFAULT_NAV.find(item => item.id === page)?.label || "Dashboard";
+
+  const completionItems = [
+    { label: "Organization profile", done: Boolean(organization.name) },
+    { label: "Add team members", done: users.length > 0 },
+    { label: "Create access roles", done: roles.length > 0 },
+    { label: "Configure admin email", done: Boolean(emailSettings?.isVerified) }
+  ];
+
+  const completedCount = completionItems.filter(item => item.done).length;
+  const setupPercentage = Math.round(
+    (completedCount / completionItems.length) * 100
+  );
+
+  // OVERVIEW
 
   const renderOverview = () => (
-    <>
-      <div className="od-welcome">
-        <div>
-          <h2>Welcome back, {displayName}</h2>
-          <p>Manage your organization, people and access from one place.</p>
-        </div>
-        <button className="od-primary" onClick={() => {
-          setPage("invitations");
-          setModal("invite");
-        }}>
-          <UserPlus size={17} /> Invite member
-        </button>
-      </div>
+    <div className="od-page-content">
+      <section className="od-hero">
+        <div className="od-hero-copy">
+          <span className="od-hero-label">
+            <Sparkles size={14} /> YOUR ORGANIZATION WORKSPACE
+          </span>
 
-      <div className="od-stats">
-        <div className="od-stat">
-          <span className="od-stat-icon blue"><Building2 /></span>
-          <div><small>Organizations</small><strong>{organizations.length}</strong></div>
-        </div>
-        <div className="od-stat">
-          <span className="od-stat-icon purple"><Users /></span>
-          <div><small>Total members</small><strong>{users.length}</strong></div>
-        </div>
-        <div className="od-stat">
-          <span className="od-stat-icon green"><CheckCircle /></span>
-          <div><small>Active members</small><strong>{activeUsers}</strong></div>
-        </div>
-        <div className="od-stat">
-          <span className="od-stat-icon orange"><Clock /></span>
-          <div><small>Pending invitations</small><strong>{pendingInvitations}</strong></div>
-        </div>
-      </div>
+          <h2>
+            Welcome back,
+            <br />
+            <span>{displayName}</span>
+          </h2>
 
-      <div className="od-grid-two">
-        <section className="od-panel">
-          <div className="od-panel-head">
-            <h3>Organization details</h3>
-            <button className="od-text-btn" onClick={() => changePage("organization")}>
-              View details <ChevronRight size={15} />
+          <p>
+            Your organization, team, and permissions are all in one place.
+            Here's what's happening across your workspace.
+          </p>
+
+          <div className="od-hero-actions">
+            <button
+              className="od-hero-button"
+              onClick={() => {
+                changePage("invitations");
+                setModal("invite");
+              }}
+            >
+              <UserPlus size={17} /> Invite a member
+            </button>
+
+            <button
+              className="od-hero-link"
+              onClick={() => changePage("organization")}
+            >
+              Manage organization <ArrowUpRight size={16} />
             </button>
           </div>
+
+          <div className="od-hero-trust">
+            <span><Shield size={15} /> Secure workspace</span>
+            <span><CheckCircle size={15} /> Tenant isolation</span>
+          </div>
+        </div>
+
+        <div className="od-hero-art">
+          <BrandIllustration />
+          <div className="od-art-caption">
+            <span className="od-art-caption-icon"><Activity size={16} /></span>
+            <div>
+              <strong>Workspace overview</strong>
+              <small>Your organization at a glance</small>
+            </div>
+            <span className="od-live-dot" />
+          </div>
+        </div>
+      </section>
+
+      <SectionHeading
+        eyebrow="WORKSPACE ANALYTICS"
+        title="Organization overview"
+        description="A quick snapshot of your organization and team."
+      />
+
+      <div className="od-stats-grid">
+        <StatCard
+          icon={Building2}
+          label="Organizations"
+          value={organizations.length}
+          detail="Registered organizations"
+          tone="blue"
+        />
+        <StatCard
+          icon={Users}
+          label="Total members"
+          value={users.length}
+          detail={`${activeUsers} active members`}
+          tone="violet"
+        />
+        <StatCard
+          icon={Shield}
+          label="Access roles"
+          value={roles.length}
+          detail="Configured role groups"
+          tone="teal"
+        />
+        <StatCard
+          icon={Mail}
+          label="Pending invitations"
+          value={pendingInvitations}
+          detail={`${acceptedInvitations} accepted invitations`}
+          tone="amber"
+        />
+      </div>
+
+      <div className="od-overview-grid">
+        <section className="od-panel od-panel-large">
+          <div className="od-panel-heading">
+            <div>
+              <span className="od-eyebrow">ORGANIZATION PROFILE</span>
+              <h3>Company details</h3>
+            </div>
+            <button
+              className="od-icon-btn"
+              title="View organization"
+              onClick={() => changePage("organization")}
+            >
+              <ArrowUpRight size={18} />
+            </button>
+          </div>
+
           {organization.name ? (
-            <div className="od-org-summary">
-              <div className="od-org-avatar">{organization.name.slice(0, 1).toUpperCase()}</div>
-              <div>
-                <strong>{organization.name}</strong>
-                <p>{organization.contact_email}</p>
-                <span className="od-status active">{organization.status}</span>
+            <div className="od-company-card">
+              <div className="od-company-logo">
+                {organization.name.slice(0, 1).toUpperCase()}
+              </div>
+              <div className="od-company-info">
+                <h4>{organization.name}</h4>
+                <p>{organization.industry || "Industry not specified"}</p>
+                <span className="od-status active">
+                  <span /> {organization.status || "ACTIVE"}
+                </span>
               </div>
             </div>
-          ) : <Empty text="No organization details found." />}
+          ) : (
+            <div className="od-setup-empty">
+              <div className="od-setup-icon"><Building2 size={22} /></div>
+              <div>
+                <strong>Complete your organization profile</strong>
+                <p>Add your company details to personalize your workspace.</p>
+                <button
+                  className="od-inline-link"
+                  onClick={() => changePage("organization")}
+                >
+                  Set up organization <ChevronRight size={15} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="od-company-meta">
+            <div>
+              <Mail size={16} />
+              <span>{organization.contact_email || "No contact email"}</span>
+            </div>
+            <div>
+              <Globe size={16} />
+              <span>{organization.website || "No website added"}</span>
+            </div>
+            <div>
+              <Phone size={16} />
+              <span>{organization.phone || "No phone number"}</span>
+            </div>
+          </div>
         </section>
 
         <section className="od-panel">
-          <div className="od-panel-head"><h3>Email configuration</h3></div>
-          <div className="od-email-summary">
+          <div className="od-panel-heading">
+            <div>
+              <span className="od-eyebrow">SETUP PROGRESS</span>
+              <h3>Workspace readiness</h3>
+            </div>
+            <span className="od-progress-number">{setupPercentage}%</span>
+          </div>
+
+          <div className="od-progress-track">
+            <div style={{ width: `${setupPercentage}%` }} />
+          </div>
+
+          <p className="od-progress-caption">
+            {completedCount} of {completionItems.length} setup steps completed
+          </p>
+
+          <div className="od-checklist">
+            {completionItems.map(item => (
+              <div className="od-checklist-item" key={item.label}>
+                <span className={item.done ? "done" : ""}>
+                  <CheckCircle size={17} />
+                </span>
+                <span>{item.label}</span>
+                <small>{item.done ? "Complete" : "Pending"}</small>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <div className="od-overview-grid od-bottom-grid">
+        <section className="od-panel">
+          <div className="od-panel-heading">
+            <div>
+              <span className="od-eyebrow">TEAM MANAGEMENT</span>
+              <h3>Team activity snapshot</h3>
+            </div>
+            <button
+              className="od-inline-link"
+              onClick={() => changePage("members")}
+            >
+              View team <ChevronRight size={15} />
+            </button>
+          </div>
+
+          <div className="od-team-summary">
+            <div className="od-team-summary-item">
+              <div className="od-team-summary-icon blue"><Users size={19} /></div>
+              <div><strong>{users.length}</strong><span>Total members</span></div>
+            </div>
+            <div className="od-team-summary-item">
+              <div className="od-team-summary-icon green"><CheckCircle size={19} /></div>
+              <div><strong>{activeUsers}</strong><span>Active members</span></div>
+            </div>
+            <div className="od-team-summary-item">
+              <div className="od-team-summary-icon amber"><Clock size={19} /></div>
+              <div><strong>{pendingInvitations}</strong><span>Awaiting response</span></div>
+            </div>
+          </div>
+
+          <div className="od-member-progress">
+            <div><span>Active member ratio</span><strong>{users.length ? Math.round((activeUsers / users.length) * 100) : 0}%</strong></div>
+            <div className="od-progress-track">
+              <div style={{ width: `${users.length ? (activeUsers / users.length) * 100 : 0}%` }} />
+            </div>
+          </div>
+        </section>
+
+        <section className="od-panel">
+          <div className="od-panel-heading">
+            <div>
+              <span className="od-eyebrow">EMAIL SERVICES</span>
+              <h3>Admin email status</h3>
+            </div>
             <span className={`od-status ${emailSettings?.isVerified ? "active" : "pending"}`}>
               {emailSettings?.isVerified ? "Verified" : "Not configured"}
             </span>
-            <p>{emailSettings?.senderEmail || "Configure your admin email to send invitations."}</p>
-            <button className="od-secondary" onClick={() => changePage("email")}>
-              Manage email settings
-            </button>
           </div>
+
+          <div className="od-email-overview">
+            <div className="od-email-illustration">
+              <Mail size={27} />
+            </div>
+            <div>
+              <strong>{emailSettings?.senderEmail || "Set up your admin email"}</strong>
+              <p>
+                {emailSettings?.isVerified
+                  ? "Your email account is ready to send organization invitations."
+                  : "Configure your SMTP account to send invitations to your team."}
+              </p>
+            </div>
+          </div>
+
+          <button
+            className="od-secondary od-full-button"
+            onClick={() => changePage("email")}
+          >
+            {emailSettings?.isVerified ? "Manage email settings" : "Configure email"}
+            <ArrowUpRight size={16} />
+          </button>
         </section>
       </div>
 
-      <section className="od-panel">
-        <div className="od-panel-head"><h3>Recent invitations</h3>
-          <button className="od-text-btn" onClick={() => changePage("invitations")}>View all</button>
+      <section className="od-panel od-recent-panel">
+        <div className="od-panel-heading">
+          <div>
+            <span className="od-eyebrow">LATEST UPDATES</span>
+            <h3>Recent invitations</h3>
+            <p>Track the latest people invited to your workspace.</p>
+          </div>
+          <button
+            className="od-secondary"
+            onClick={() => changePage("invitations")}
+          >
+            View all invitations <ArrowUpRight size={16} />
+          </button>
         </div>
+
         <InvitationTable
           items={invitations.slice(0, 5)}
           onResend={resendInvitation}
           onCancel={cancelInvitation}
         />
       </section>
-    </>
+    </div>
   );
 
+  // MEMBERS
+
   const renderMembers = () => (
-    <section className="od-panel">
-      <div className="od-toolbar">
-        <div>
-          <h3>Organization members</h3>
-          <p>Manage users in your organization.</p>
-        </div>
-        <button className="od-primary" onClick={() => openMemberModal()}>
-          <Plus size={17} /> Add member
-        </button>
+    <section className="od-panel od-page-panel">
+      <SectionHeading
+        eyebrow="PEOPLE & ACCESS"
+        title="Organization members"
+        description="Manage your team, update member details, and control account access."
+        action={
+          <button className="od-primary" onClick={() => openMemberModal()}>
+            <Plus size={17} /> Add member
+          </button>
+        }
+      />
+
+      <div className="od-member-metrics">
+        <div><span>Total members</span><strong>{users.length}</strong></div>
+        <div><span>Active members</span><strong>{activeUsers}</strong></div>
+        <div><span>Pending invitations</span><strong>{pendingInvitations}</strong></div>
       </div>
+
       <div className="od-search">
         <Search size={17} />
-        <input value={search} onChange={e => setSearch(e.target.value)}
-          placeholder="Search members by name or email..." />
+        <input
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="Search members by name or email..."
+        />
       </div>
+
       <div className="od-table-wrap">
         <table>
-          <thead><tr>
-            <th>Member</th><th>Email</th><th>Status</th><th>Joined</th><th>Actions</th>
-          </tr></thead>
+          <thead>
+            <tr>
+              <th>Member</th>
+              <th>Email address</th>
+              <th>Status</th>
+              <th>Joined</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
           <tbody>
             {filteredUsers.map(user => (
-              <tr key={user.id}>
-                <td><strong>{user.first_name} {user.last_name}</strong></td>
+              <tr key={user.id || user._id}>
+                <td>
+                  <div className="od-table-person">
+                    <div className="od-table-avatar">
+                      {(user.first_name || user.email || "U").slice(0, 1).toUpperCase()}
+                    </div>
+                    <strong>{user.first_name} {user.last_name}</strong>
+                  </div>
+                </td>
                 <td>{user.email}</td>
-                <td><span className={`od-status ${user.status === "ACTIVE" ? "active" : "inactive"}`}>{user.status}</span></td>
+                <td>
+                  <span className={`od-status ${user.status === "ACTIVE" ? "active" : "inactive"}`}>
+                    {user.status || "UNKNOWN"}
+                  </span>
+                </td>
                 <td>{user.created_at ? new Date(user.created_at).toLocaleDateString() : "—"}</td>
                 <td className="od-actions">
-                  <button title="Edit member" onClick={() => openMemberModal(user)}><Pencil size={16} /></button>
-                  <button title="Deactivate member" onClick={() => deactivateMember(user)}><Trash2 size={16} /></button>
+                  <button title="Edit member" onClick={() => openMemberModal(user)}>
+                    <Pencil size={16} />
+                  </button>
+                  <button title="Deactivate member" onClick={() => deactivateMember(user)}>
+                    <Trash2 size={16} />
+                  </button>
                 </td>
               </tr>
             ))}
@@ -696,64 +1150,114 @@ export default function OrganizationDashboard() {
     </section>
   );
 
+  // ROLES
+
   const renderRoles = () => (
-    <section className="od-panel">
-      <div className="od-toolbar">
-        <div><h3>Roles & permissions</h3><p>Control what users can access.</p></div>
-        <button className="od-primary" onClick={() => openRoleModal()}>
-          <Plus size={17} /> Create role
-        </button>
-      </div>
+    <section className="od-panel od-page-panel">
+      <SectionHeading
+        eyebrow="ACCESS CONTROL"
+        title="Roles & permissions"
+        description="Define access levels and manage what each role can do."
+        action={
+          <button className="od-primary" onClick={() => openRoleModal()}>
+            <Plus size={17} /> Create role
+          </button>
+        }
+      />
+
       <div className="od-role-grid">
         {roles.map(role => (
           <article className="od-role-card" key={role.id || role._id}>
-            <div className="od-role-top">
-              <span className="od-role-dot" style={{ background: role.color || "#4169e1" }} />
-              <div><h4>{role.name}</h4><p>{role.description || "No description"}</p></div>
+            <div className="od-role-card-top">
+              <span
+                className="od-role-dot"
+                style={{ background: role.color || "#4169e1" }}
+              />
+              <span className="od-role-permission-count">
+                {(role.permissions || []).length} permissions
+              </span>
             </div>
-            <div className="od-role-meta">
-              <span>{(role.permissions || []).length} permissions</span>
-              {(role.isSystem || role.system) && <span className="od-status">System role</span>}
+
+            <h3>{role.name}</h3>
+            <p>{role.description || "No description provided for this role."}</p>
+
+            <div className="od-role-tags">
+              {(role.permissions || []).slice(0, 3).map(permission => (
+                <span key={permission}>{permission}</span>
+              ))}
+              {(role.permissions || []).length > 3 && (
+                <span>+{role.permissions.length - 3} more</span>
+              )}
             </div>
-            <div className="od-role-actions">
-              <button className="od-secondary" onClick={() => openRoleModal(role)}>
-                <Pencil size={15} /> Edit
-              </button>
-              <button className="od-danger-btn" disabled={role.isSystem || role.system}
-                onClick={() => deleteRole(role)}>
-                <Trash2 size={15} /> Delete
-              </button>
+
+            <div className="od-role-footer">
+              {(role.isSystem || role.system) && (
+                <span className="od-system-label"><LockKeyhole size={13} /> System role</span>
+              )}
+              <div className="od-role-actions">
+                <button className="od-secondary" onClick={() => openRoleModal(role)}>
+                  <Pencil size={15} /> Edit
+                </button>
+                <button
+                  className="od-danger-btn"
+                  disabled={role.isSystem || role.system}
+                  onClick={() => deleteRole(role)}
+                >
+                  <Trash2 size={15} /> Delete
+                </button>
+              </div>
             </div>
           </article>
         ))}
       </div>
+
       {!roles.length && <Empty text="No roles found." />}
     </section>
   );
 
+  // INVITATIONS
+
   const renderInvitations = () => (
-    <section className="od-panel">
-      <div className="od-toolbar">
-        <div><h3>Invitations</h3><p>Invite people using your configured admin email.</p></div>
-        <button className="od-primary" onClick={() => setModal("invite")}>
-          <Send size={17} /> Send invitation
-        </button>
+    <section className="od-panel od-page-panel">
+      <SectionHeading
+        eyebrow="TEAM ONBOARDING"
+        title="Invitations"
+        description="Invite new people and monitor their onboarding progress."
+        action={
+          <button className="od-primary" onClick={() => setModal("invite")}>
+            <Send size={17} /> Send invitation
+          </button>
+        }
+      />
+
+      <div className="od-member-metrics">
+        <div><span>Total invitations</span><strong>{invitations.length}</strong></div>
+        <div><span>Pending</span><strong>{pendingInvitations}</strong></div>
+        <div><span>Accepted</span><strong>{acceptedInvitations}</strong></div>
       </div>
+
       {!emailSettings?.isVerified && (
         <div className="od-alert">
-          <AlertCircle size={18} />
+          <AlertCircle size={19} />
           <div>
             <strong>Email configuration required</strong>
             <p>Verify your own email account before sending invitations.</p>
-            <button className="od-text-btn" onClick={() => changePage("email")}>Configure email</button>
+            <button className="od-inline-link" onClick={() => changePage("email")}>
+              Configure email <ChevronRight size={15} />
+            </button>
           </div>
         </div>
       )}
+
       <div className="od-search">
         <Search size={17} />
-        <input value={search} onChange={e => setSearch(e.target.value)}
-          placeholder="Search invitations..." />
+        <input
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="Search invitations..."
+        />
       </div>
+
       <InvitationTable
         items={filteredInvitations}
         onResend={resendInvitation}
@@ -762,113 +1266,256 @@ export default function OrganizationDashboard() {
     </section>
   );
 
+  // ORGANIZATION
+
   const renderOrganization = () => (
-    <section className="od-panel">
-      <div className="od-toolbar">
-        <div><h3>Organization profile</h3><p>Update your company information.</p></div>
-        <button className="od-secondary" onClick={() => setEditingOrg(!editingOrg)}>
-          <Pencil size={16} /> {editingOrg ? "Cancel editing" : "Edit details"}
-        </button>
-      </div>
-      <form onSubmit={saveOrganization} className="od-form">
-        <div className="od-form-grid">
-          <Input label="Organization name" required disabled={!editingOrg}
-            value={organization.name}
-            onChange={e => setOrganization({ ...organization, name: e.target.value })} />
-          <Input label="Industry" disabled={!editingOrg}
-            value={organization.industry}
-            onChange={e => setOrganization({ ...organization, industry: e.target.value })} />
-          <Input label="Company size" disabled={!editingOrg}
-            value={organization.company_size}
-            onChange={e => setOrganization({ ...organization, company_size: e.target.value })} />
-          <Input label="Website" disabled={!editingOrg}
-            value={organization.website}
-            onChange={e => setOrganization({ ...organization, website: e.target.value })} />
-          <Input label="Contact email" type="email" required disabled={!editingOrg}
-            value={organization.contact_email}
-            onChange={e => setOrganization({ ...organization, contact_email: e.target.value })} />
-          <Input label="Phone" disabled={!editingOrg}
-            value={organization.phone}
-            onChange={e => setOrganization({ ...organization, phone: e.target.value })} />
+    <section className="od-panel od-page-panel">
+      <SectionHeading
+        eyebrow="COMPANY PROFILE"
+        title="Organization profile"
+        description="Maintain your organization's identity and contact information."
+        action={
+          <button
+            className="od-secondary"
+            onClick={() => setEditingOrg(!editingOrg)}
+          >
+            <Pencil size={16} />
+            {editingOrg ? "Cancel editing" : "Edit details"}
+          </button>
+        }
+      />
+
+      <div className="od-org-banner">
+        <div className="od-org-banner-avatar">
+          {organization.name ? organization.name.slice(0, 1).toUpperCase() : "T"}
         </div>
-        <Field label="Address">
-          <textarea disabled={!editingOrg} rows="3" value={organization.address}
-            onChange={e => setOrganization({ ...organization, address: e.target.value })} />
+        <div>
+          <span className="od-eyebrow">ORGANIZATION</span>
+          <h3>{organization.name || "Your organization"}</h3>
+          <p>{organization.industry || "Add your industry"}</p>
+        </div>
+        <span className={`od-status ${organization.status === "ACTIVE" ? "active" : "pending"}`}>
+          {organization.status || "ACTIVE"}
+        </span>
+      </div>
+
+      <form onSubmit={saveOrganization} className="od-form od-org-form">
+        <div className="od-form-section-title">
+          <h3>Company information</h3>
+          <p>Basic details about your organization.</p>
+        </div>
+
+        <div className="od-form-grid">
+          <Input
+            label="Organization name"
+            required
+            disabled={!editingOrg}
+            value={organization.name}
+            onChange={e => setOrganization({ ...organization, name: e.target.value })}
+          />
+          <Input
+            label="Industry"
+            disabled={!editingOrg}
+            value={organization.industry}
+            onChange={e => setOrganization({ ...organization, industry: e.target.value })}
+          />
+          <Input
+            label="Company size"
+            disabled={!editingOrg}
+            value={organization.company_size}
+            onChange={e => setOrganization({ ...organization, company_size: e.target.value })}
+          />
+          <Input
+            label="Website"
+            disabled={!editingOrg}
+            value={organization.website}
+            onChange={e => setOrganization({ ...organization, website: e.target.value })}
+          />
+          <Input
+            label="Contact email"
+            type="email"
+            required
+            disabled={!editingOrg}
+            value={organization.contact_email}
+            onChange={e => setOrganization({ ...organization, contact_email: e.target.value })}
+          />
+          <Input
+            label="Phone"
+            disabled={!editingOrg}
+            value={organization.phone}
+            onChange={e => setOrganization({ ...organization, phone: e.target.value })}
+          />
+        </div>
+
+        <Field label="Business address">
+          <textarea
+            disabled={!editingOrg}
+            rows="3"
+            value={organization.address}
+            onChange={e => setOrganization({ ...organization, address: e.target.value })}
+          />
         </Field>
-        {editingOrg && <button className="od-primary" disabled={loading}>Save organization</button>}
+
+        {editingOrg && (
+          <div className="od-form-actions">
+            <button className="od-primary" disabled={loading}>
+              {loading ? "Saving..." : "Save organization"}
+            </button>
+          </div>
+        )}
       </form>
     </section>
   );
 
-  const renderEmail = () => (
-    <section className="od-panel">
-      <div className="od-toolbar">
-        <div><h3>Admin email settings</h3>
-          <p>Invitations are sent from the email account configured by your logged-in admin.</p>
-        </div>
-        <span className={`od-status ${emailSettings?.isVerified ? "active" : "pending"}`}>
-          {emailSettings?.isVerified ? "Verified" : "Not verified"}
-        </span>
-      </div>
+  // EMAIL SETTINGS
 
-      <div className="od-alert">
-        <Mail size={18} />
+  const renderEmail = () => (
+    <section className="od-panel od-page-panel">
+      <SectionHeading
+        eyebrow="COMMUNICATIONS"
+        title="Admin email settings"
+        description="Connect your email account to send organization invitations."
+        action={
+          <span className={`od-status ${emailSettings?.isVerified ? "active" : "pending"}`}>
+            {emailSettings?.isVerified ? "Verified" : "Not verified"}
+          </span>
+        }
+      />
+
+      <div className="od-email-banner">
+        <div className="od-email-banner-icon"><Mail size={25} /></div>
         <div>
           <strong>Individual admin email configuration</strong>
-          <p>Your SMTP credentials are stored encrypted by the backend. Other administrators use their own configurations.</p>
+          <p>
+            Your SMTP credentials are stored encrypted by the backend.
+            Each administrator can use their own email configuration.
+          </p>
+        </div>
+        <div className="od-email-banner-status">
+          <span className={emailSettings?.isVerified ? "verified" : ""}>
+            {emailSettings?.isVerified ? "Connected" : "Not connected"}
+          </span>
         </div>
       </div>
 
-      <form onSubmit={saveEmailSettings} className="od-form">
+      <form onSubmit={saveEmailSettings} className="od-form od-email-form">
+        <div className="od-form-section-title">
+          <h3>SMTP configuration</h3>
+          <p>Enter the credentials for your outgoing email provider.</p>
+        </div>
+
         <div className="od-form-grid">
-          <Select label="Email provider" value={emailForm.provider}
+          <Select
+            label="Email provider"
+            value={emailForm.provider}
             onChange={e => {
               const provider = e.target.value;
+
               setEmailForm(old => ({
                 ...old,
                 provider,
-                smtpHost: provider === "gmail" ? "smtp.gmail.com"
-                  : provider === "outlook" ? "smtp.office365.com" : ""
+                smtpHost: provider === "gmail"
+                  ? "smtp.gmail.com"
+                  : provider === "outlook"
+                    ? "smtp.office365.com"
+                    : ""
               }));
-            }}>
+            }}
+          >
             <option value="gmail">Gmail</option>
             <option value="outlook">Outlook</option>
             <option value="custom">Custom SMTP</option>
           </Select>
-          <Input label="Sender name" required value={emailForm.senderName}
-            onChange={e => setEmailForm({ ...emailForm, senderName: e.target.value })} />
-          <Input label="Sender email" type="email" required value={emailForm.senderEmail}
-            onChange={e => setEmailForm({ ...emailForm, senderEmail: e.target.value })} />
-          <Input label="SMTP host" required value={emailForm.smtpHost}
-            onChange={e => setEmailForm({ ...emailForm, smtpHost: e.target.value })} />
-          <Input label="SMTP port" type="number" required value={emailForm.smtpPort}
-            onChange={e => setEmailForm({ ...emailForm, smtpPort: e.target.value })} />
-          <Input label="SMTP username" required value={emailForm.smtpUsername}
-            onChange={e => setEmailForm({ ...emailForm, smtpUsername: e.target.value })} />
-          <Field label={emailSettings ? "New SMTP password (leave blank to keep existing)" : "Gmail App Password / SMTP password"}>
+
+          <Input
+            label="Sender name"
+            required
+            value={emailForm.senderName}
+            onChange={e => setEmailForm({ ...emailForm, senderName: e.target.value })}
+          />
+
+          <Input
+            label="Sender email"
+            type="email"
+            required
+            value={emailForm.senderEmail}
+            onChange={e => setEmailForm({ ...emailForm, senderEmail: e.target.value })}
+          />
+
+          <Input
+            label="SMTP host"
+            required
+            value={emailForm.smtpHost}
+            onChange={e => setEmailForm({ ...emailForm, smtpHost: e.target.value })}
+          />
+
+          <Input
+            label="SMTP port"
+            type="number"
+            required
+            value={emailForm.smtpPort}
+            onChange={e => setEmailForm({ ...emailForm, smtpPort: e.target.value })}
+          />
+
+          <Input
+            label="SMTP username"
+            required
+            value={emailForm.smtpUsername}
+            onChange={e => setEmailForm({ ...emailForm, smtpUsername: e.target.value })}
+          />
+
+          <Field label={emailSettings
+            ? "New SMTP password (leave blank to keep existing)"
+            : "Gmail App Password / SMTP password"}
+          >
             <div className="od-password">
-              <input required={!emailSettings} type={showPassword ? "text" : "password"}
+              <input
+                required={!emailSettings}
+                type={showPassword ? "text" : "password"}
                 value={emailForm.smtpPassword}
                 onChange={e => setEmailForm({ ...emailForm, smtpPassword: e.target.value })}
-                autoComplete="new-password" />
-              <button type="button" onClick={() => setShowPassword(!showPassword)}>
+                autoComplete="new-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
                 {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
               </button>
             </div>
           </Field>
         </div>
-        <label className="od-check">
-          <input type="checkbox" checked={Boolean(emailForm.smtpSecure)}
-            onChange={e => setEmailForm({ ...emailForm, smtpSecure: e.target.checked })} />
+
+        <label className="od-check od-secure-check">
+          <input
+            type="checkbox"
+            checked={Boolean(emailForm.smtpSecure)}
+            onChange={e => setEmailForm({
+              ...emailForm,
+              smtpSecure: e.target.checked
+            })}
+          />
           Use secure SMTP connection (SSL/TLS)
         </label>
+
+        <div className="od-security-note">
+          <LockKeyhole size={17} />
+          <p>Your SMTP password is sent directly to your backend for secure storage. It is not displayed after saving.</p>
+        </div>
+
         <div className="od-form-actions">
           <button className="od-primary" disabled={loading}>
             {loading ? "Verifying..." : "Verify and save email"}
           </button>
+
           {emailSettings && (
-            <button type="button" className="od-danger-btn" onClick={deleteEmailSettings}>
-              Remove email configuration
+            <button
+              type="button"
+              className="od-danger-btn"
+              onClick={deleteEmailSettings}
+            >
+              <Trash2 size={16} /> Remove email configuration
             </button>
           )}
         </div>
@@ -876,67 +1523,149 @@ export default function OrganizationDashboard() {
     </section>
   );
 
+  // ACTIVITY
+
   const renderActivity = () => (
-    <section className="od-panel">
-      <div className="od-toolbar">
-        <div><h3>Audit Logs</h3><p>Organization activity and administrative events.</p></div>
-        <button className="od-secondary" onClick={refresh}><RefreshCw size={16} /> Refresh</button>
-      </div>
+    <section className="od-panel od-page-panel">
+      <SectionHeading
+        eyebrow="SECURITY & COMPLIANCE"
+        title="Audit logs"
+        description="Review organization activity and administrative events."
+        action={
+          <button className="od-secondary" onClick={refresh}>
+            <RefreshCw size={16} /> Refresh
+          </button>
+        }
+      />
+
       <div className="od-alert">
-        <AlertCircle size={18} />
+        <AlertCircle size={19} />
         <div>
           <strong>Audit Logs API is not registered yet</strong>
-          <p>The dashboard section is retained. Your supplied backend route file does not contain an audit-log endpoint, so no activity records can currently be loaded.</p>
+          <p>
+            This page is ready for audit records, but the current frontend
+            configuration does not include an audit-log endpoint. No backend
+            route has been changed.
+          </p>
         </div>
       </div>
     </section>
   );
 
   const renderUnavailable = name => (
-    <section className="od-panel">
-      <h3>{name}</h3>
-      <Empty text={`The ${name.toLowerCase()} page is retained, but no corresponding backend API was present in the supplied routes.`} />
+    <section className="od-panel od-page-panel">
+      <SectionHeading
+        eyebrow="WORKSPACE CONFIGURATION"
+        title={name}
+        description={`Manage your organization's ${name.toLowerCase()} experience.`}
+      />
+
+      <div className="od-coming-soon">
+        <div className="od-coming-soon-icon">
+          {name === "Branding" ? <Palette size={28} /> :
+            name === "Billing" ? <CreditCard size={28} /> :
+              <Settings size={28} />}
+        </div>
+        <span className="od-eyebrow">WORKSPACE MODULE</span>
+        <h3>{name} management</h3>
+        <p>
+          This section is prepared in the dashboard interface. A corresponding
+          backend API is required before it can load or save live data.
+        </p>
+      </div>
     </section>
   );
 
   return (
     <div className="od-layout">
-      {mobileOpen && <div className="od-mobile-overlay" onClick={() => setMobileOpen(false)} />}
+      {mobileOpen && (
+        <div
+          className="od-mobile-overlay"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
 
       <aside className={`od-sidebar ${mobileOpen ? "open" : ""}`}>
         <div className="od-brand">
-          <div className="od-brand-icon">T</div>
-          <div><strong>TenantOS</strong><small>Organization Admin</small></div>
-          <button className="od-close-mobile" onClick={() => setMobileOpen(false)}><X /></button>
+          <div className="od-brand-icon">
+            <span>T</span>
+          </div>
+          <div className="od-brand-text">
+            <strong>TenantOS</strong>
+            <small>Organization Suite</small>
+          </div>
+          <button
+            className="od-close-mobile"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close navigation"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="od-workspace-switcher">
+          <div className="od-workspace-avatar">
+            {organization.name
+              ? organization.name.slice(0, 1).toUpperCase()
+              : "T"}
+          </div>
+          <div>
+            <strong>{organization.name || "My workspace"}</strong>
+            <small>Organization workspace</small>
+          </div>
+          <ChevronRight size={15} />
         </div>
 
         <div className="od-nav-label">WORKSPACE</div>
-        <nav>
+
+        <nav className="od-navigation">
           {DEFAULT_NAV.map(item => {
             const Icon = item.icon;
+
             return (
-              <button key={item.id}
+              <button
+                key={item.id}
                 className={`od-nav-item ${page === item.id ? "selected" : ""}`}
-                onClick={() => changePage(item.id)}>
+                onClick={() => changePage(item.id)}
+              >
                 <Icon size={18} />
                 <span>{item.label}</span>
+                {item.id === "invitations" && pendingInvitations > 0 && (
+                  <small className="od-nav-count">{pendingInvitations}</small>
+                )}
                 <ChevronRight className="od-nav-arrow" size={15} />
               </button>
             );
           })}
         </nav>
 
+        <div className="od-sidebar-help">
+          <div className="od-help-icon"><CircleHelp size={18} /></div>
+          <strong>Need assistance?</strong>
+          <p>Manage your workspace with confidence.</p>
+        </div>
+
         <div className="od-sidebar-bottom">
           <div className="od-user">
-            <div className="od-user-avatar">{displayName.slice(0, 1).toUpperCase()}</div>
-            <div><strong>{displayName}</strong><small>Administrator</small></div>
+            <div className="od-user-avatar">
+              {displayName.slice(0, 1).toUpperCase()}
+            </div>
+            <div className="od-user-info">
+              <strong>{displayName}</strong>
+              <small>Administrator</small>
+            </div>
+            <MoreHorizontal size={18} />
           </div>
-          <button className="od-logout" onClick={() => {
-            localStorage.removeItem("accessToken");
-            localStorage.removeItem("token");
-            localStorage.removeItem("authToken");
-            window.location.href = "/login";
-          }}>
+
+          <button
+            className="od-logout"
+            onClick={() => {
+              localStorage.removeItem("accessToken");
+              localStorage.removeItem("token");
+              localStorage.removeItem("authToken");
+              window.location.href = "/login";
+            }}
+          >
             <LogOut size={17} /> Sign out
           </button>
         </div>
@@ -945,18 +1674,73 @@ export default function OrganizationDashboard() {
       <main className="od-main">
         <header className="od-header">
           <div className="od-header-left">
-            <button className="od-menu-btn" onClick={() => setMobileOpen(true)}><Menu /></button>
-            <div><small>Workspace / {title}</small><h1>{title}</h1></div>
+            <button
+              className="od-menu-btn"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu size={21} />
+            </button>
+
+            <div>
+              <div className="od-breadcrumb">
+                <span>TenantOS</span>
+                <ChevronRight size={13} />
+                <strong>{title}</strong>
+              </div>
+              <h1>{title}</h1>
+            </div>
           </div>
-          <button className="od-icon-btn" onClick={refresh} title="Refresh data">
-            <RefreshCw size={18} className={loading ? "od-spin" : ""} />
-          </button>
+
+          <div className="od-header-right">
+            <div className="od-header-date">
+              <CalendarDays size={16} />
+              <span>{new Date().toLocaleDateString(undefined, {
+                month: "short",
+                day: "numeric",
+                year: "numeric"
+              })}</span>
+            </div>
+
+            <button
+              className="od-icon-btn od-refresh-btn"
+              onClick={refresh}
+              title="Refresh data"
+            >
+              <RefreshCw
+                size={18}
+                className={loading ? "od-spin" : ""}
+              />
+            </button>
+
+            <div className="od-header-avatar">
+              {displayName.slice(0, 1).toUpperCase()}
+            </div>
+          </div>
         </header>
 
         <div className="od-content">
-          {error && <div className="od-message error"><AlertCircle size={17} />{error}<button onClick={() => setError("")}><X size={16} /></button></div>}
-          {notice && <div className="od-message success"><CheckCircle size={17} />{notice}</div>}
-          {loading && <div className="od-loading"><span /> Loading dashboard...</div>}
+          {error && (
+            <div className="od-message error">
+              <AlertCircle size={17} />
+              <span>{error}</span>
+              <button onClick={() => setError("")}><X size={16} /></button>
+            </div>
+          )}
+
+          {notice && (
+            <div className="od-message success">
+              <CheckCircle size={17} />
+              <span>{notice}</span>
+            </div>
+          )}
+
+          {loading && (
+            <div className="od-loading">
+              <span />
+              Loading workspace data...
+            </div>
+          )}
 
           {page === "overview" && renderOverview()}
           {page === "members" && renderMembers()}
@@ -971,74 +1755,199 @@ export default function OrganizationDashboard() {
         </div>
       </main>
 
+      {/* MEMBER MODAL */}
+
       {modal === "member" && (
-        <Modal title={editingUser ? "Edit member" : "Add member"} onClose={() => setModal("")}>
+        <Modal
+          title={editingUser ? "Edit member" : "Add a new member"}
+          onClose={() => setModal("")}
+        >
           <form className="od-form" onSubmit={saveMember}>
             <div className="od-form-grid">
-              <Input label="First name" required value={memberForm.firstName}
-                onChange={e => setMemberForm({ ...memberForm, firstName: e.target.value })} />
-              <Input label="Last name" required value={memberForm.lastName}
-                onChange={e => setMemberForm({ ...memberForm, lastName: e.target.value })} />
-              <Input label="Email address" type="email" required disabled={Boolean(editingUser)}
+              <Input
+                label="First name"
+                required
+                value={memberForm.firstName}
+                onChange={e => setMemberForm({
+                  ...memberForm,
+                  firstName: e.target.value
+                })}
+              />
+
+              <Input
+                label="Last name"
+                required
+                value={memberForm.lastName}
+                onChange={e => setMemberForm({
+                  ...memberForm,
+                  lastName: e.target.value
+                })}
+              />
+
+              <Input
+                label="Email address"
+                type="email"
+                required
+                disabled={Boolean(editingUser)}
                 value={memberForm.email}
-                onChange={e => setMemberForm({ ...memberForm, email: e.target.value })} />
-              {!editingUser && <Input label="Temporary password" type="password" required minLength={8}
-                value={memberForm.password}
-                onChange={e => setMemberForm({ ...memberForm, password: e.target.value })} />}
+                onChange={e => setMemberForm({
+                  ...memberForm,
+                  email: e.target.value
+                })}
+              />
+
+              {!editingUser && (
+                <Input
+                  label="Temporary password"
+                  type="password"
+                  required
+                  minLength={8}
+                  value={memberForm.password}
+                  onChange={e => setMemberForm({
+                    ...memberForm,
+                    password: e.target.value
+                  })}
+                />
+              )}
             </div>
+
             <div className="od-form-actions">
-              <button className="od-primary" disabled={loading}>{editingUser ? "Save changes" : "Create member"}</button>
-              <button type="button" className="od-secondary" onClick={() => setModal("")}>Cancel</button>
+              <button className="od-primary" disabled={loading}>
+                {editingUser ? "Save changes" : "Create member"}
+              </button>
+              <button
+                type="button"
+                className="od-secondary"
+                onClick={() => setModal("")}
+              >
+                Cancel
+              </button>
             </div>
           </form>
         </Modal>
       )}
 
+      {/* ROLE MODAL */}
+
       {modal === "role" && (
-        <Modal title={editingRole ? "Edit role" : "Create role"} onClose={() => setModal("")}>
+        <Modal
+          title={editingRole ? "Edit role" : "Create a role"}
+          onClose={() => setModal("")}
+        >
           <form className="od-form" onSubmit={saveRole}>
-            <Input label="Role name" required value={roleForm.name}
-              onChange={e => setRoleForm({ ...roleForm, name: e.target.value })} />
+            <Input
+              label="Role name"
+              required
+              value={roleForm.name}
+              onChange={e => setRoleForm({
+                ...roleForm,
+                name: e.target.value
+              })}
+            />
+
             <Field label="Description">
-              <textarea rows="2" value={roleForm.description}
-                onChange={e => setRoleForm({ ...roleForm, description: e.target.value })} />
+              <textarea
+                rows="2"
+                value={roleForm.description}
+                onChange={e => setRoleForm({
+                  ...roleForm,
+                  description: e.target.value
+                })}
+              />
             </Field>
-            <Input label="Role color" type="color" value={roleForm.color}
-              onChange={e => setRoleForm({ ...roleForm, color: e.target.value })} />
+
+            <Input
+              label="Role color"
+              type="color"
+              value={roleForm.color}
+              onChange={e => setRoleForm({
+                ...roleForm,
+                color: e.target.value
+              })}
+            />
+
             <div className="od-permissions">
-              <strong>Permissions</strong>
+              <div className="od-form-section-title">
+                <h3>Permissions</h3>
+                <p>Select the permissions assigned to this role.</p>
+              </div>
+
               <div className="od-permission-grid">
                 {PERMISSIONS.map(permission => (
                   <label key={permission} className="od-check">
-                    <input type="checkbox"
+                    <input
+                      type="checkbox"
                       checked={roleForm.permissions.includes(permission)}
-                      onChange={() => togglePermission(permission)} />
+                      onChange={() => togglePermission(permission)}
+                    />
                     {permission}
                   </label>
                 ))}
               </div>
             </div>
+
             <div className="od-form-actions">
-              <button className="od-primary" disabled={loading}>Save role</button>
-              <button type="button" className="od-secondary" onClick={() => setModal("")}>Cancel</button>
+              <button className="od-primary" disabled={loading}>
+                Save role
+              </button>
+              <button
+                type="button"
+                className="od-secondary"
+                onClick={() => setModal("")}
+              >
+                Cancel
+              </button>
             </div>
           </form>
         </Modal>
       )}
 
+      {/* INVITATION MODAL */}
+
       {modal === "invite" && (
-        <Modal title="Invite a new member" onClose={() => setModal("")}>
+        <Modal
+          title="Invite a new member"
+          onClose={() => setModal("")}
+        >
           <form className="od-form" onSubmit={sendInvitation}>
             <div className="od-invite-info">
-              <Mail size={19} />
-              <p>The invitation link will be emailed using your own verified admin email account.</p>
+              <div className="od-invite-icon"><Mail size={20} /></div>
+              <p>
+                The invitation link will be emailed using your own verified
+                admin email account.
+              </p>
             </div>
-            <Input label="Full name" required value={inviteForm.name}
-              onChange={e => setInviteForm({ ...inviteForm, name: e.target.value })} />
-            <Input label="Email address" type="email" required value={inviteForm.email}
-              onChange={e => setInviteForm({ ...inviteForm, email: e.target.value })} />
-            <Select label="Assign role" required value={inviteForm.roleId}
-              onChange={e => setInviteForm({ ...inviteForm, roleId: e.target.value })}>
+
+            <Input
+              label="Full name"
+              required
+              value={inviteForm.name}
+              onChange={e => setInviteForm({
+                ...inviteForm,
+                name: e.target.value
+              })}
+            />
+
+            <Input
+              label="Email address"
+              type="email"
+              required
+              value={inviteForm.email}
+              onChange={e => setInviteForm({
+                ...inviteForm,
+                email: e.target.value
+              })}
+            />
+
+            <Select
+              label="Assign role"
+              required
+              value={inviteForm.roleId}
+              onChange={e => setInviteForm({
+                ...inviteForm,
+                roleId: e.target.value
+              })}
+            >
               <option value="">Select a role</option>
               <option value="owner">Organization Owner</option>
               <option value="admin">Administrator</option>
@@ -1046,19 +1955,37 @@ export default function OrganizationDashboard() {
               <option value="finance">Finance</option>
               <option value="employee">Employee</option>
               {roles.map(role => (
-                <option key={role.id || role._id} value={role.id || role._id}>{role.name}</option>
+                <option
+                  key={role.id || role._id}
+                  value={role.id || role._id}
+                >
+                  {role.name}
+                </option>
               ))}
             </Select>
+
             {!emailSettings?.isVerified && (
               <div className="od-message error">
+                <AlertCircle size={16} />
                 Configure and verify your admin email before sending.
               </div>
             )}
+
             <div className="od-form-actions">
-              <button className="od-primary" disabled={loading || !emailSettings?.isVerified}>
+              <button
+                className="od-primary"
+                disabled={loading || !emailSettings?.isVerified}
+              >
                 <Send size={16} /> Send invitation
               </button>
-              <button type="button" className="od-secondary" onClick={() => setModal("")}>Cancel</button>
+
+              <button
+                type="button"
+                className="od-secondary"
+                onClick={() => setModal("")}
+              >
+                Cancel
+              </button>
             </div>
           </form>
         </Modal>
@@ -1068,30 +1995,72 @@ export default function OrganizationDashboard() {
 }
 
 function InvitationTable({ items, onResend, onCancel }) {
-  if (!items.length) return <Empty text="No invitations found." />;
+  if (!items.length) {
+    return <Empty text="No invitations found." />;
+  }
 
   return (
     <div className="od-table-wrap">
       <table>
-        <thead><tr>
-          <th>Invitee</th><th>Email</th><th>Role</th><th>Status</th><th>Expires</th><th>Actions</th>
-        </tr></thead>
+        <thead>
+          <tr>
+            <th>Invitee</th>
+            <th>Email address</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Expires</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+
         <tbody>
           {items.map(item => {
             const status = String(item.status || "pending").toLowerCase();
             const id = item.id || item._id;
+
             return (
               <tr key={id}>
-                <td><strong>{item.name}</strong></td>
+                <td>
+                  <div className="od-table-person">
+                    <div className="od-table-avatar od-invite-avatar">
+                      {(item.name || item.email || "U").slice(0, 1).toUpperCase()}
+                    </div>
+                    <strong>{item.name || "Invited user"}</strong>
+                  </div>
+                </td>
                 <td>{item.email}</td>
                 <td>{item.roleName || "—"}</td>
-                <td><span className={`od-status ${status === "pending" ? "pending" : status === "accepted" ? "active" : "inactive"}`}>{status}</span></td>
-                <td>{item.expiresAt ? new Date(item.expiresAt).toLocaleDateString() : "—"}</td>
+                <td>
+                  <span className={`od-status ${
+                    status === "pending"
+                      ? "pending"
+                      : status === "accepted"
+                        ? "active"
+                        : "inactive"
+                  }`}>
+                    {status}
+                  </span>
+                </td>
+                <td>
+                  {item.expiresAt
+                    ? new Date(item.expiresAt).toLocaleDateString()
+                    : "—"}
+                </td>
                 <td className="od-actions">
                   {status === "pending" && (
                     <>
-                      <button title="Resend invitation" onClick={() => onResend(item)}><Send size={16} /></button>
-                      <button title="Cancel invitation" onClick={() => onCancel(item)}><X size={16} /></button>
+                      <button
+                        title="Resend invitation"
+                        onClick={() => onResend(item)}
+                      >
+                        <Send size={16} />
+                      </button>
+                      <button
+                        title="Cancel invitation"
+                        onClick={() => onCancel(item)}
+                      >
+                        <X size={16} />
+                      </button>
                     </>
                   )}
                 </td>
