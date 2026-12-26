@@ -7,6 +7,10 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1"
 ).replace(/\/+$/, "");
 
+/* =========================================================
+   API REQUEST
+========================================================= */
+
 async function apiRequest(endpoint, payload) {
   let response;
 
@@ -22,7 +26,7 @@ async function apiRequest(endpoint, payload) {
     });
   } catch {
     throw new Error(
-      `Cannot connect to TenantOS backend at ${API_BASE_URL}. Make sure the backend is running.`
+      `Cannot connect to TenantOS backend at ${API_BASE_URL}. Please check your backend server.`
     );
   }
 
@@ -39,6 +43,10 @@ async function apiRequest(endpoint, payload) {
 
   return result.data ?? result;
 }
+
+/* =========================================================
+   ROLE NORMALIZATION
+========================================================= */
 
 const normalizeRole = (role) =>
   String(role || "")
@@ -70,10 +78,20 @@ function getUserRoles(user) {
     });
   }
 
-  return [...new Set(roles.filter(Boolean).map(normalizeRole))];
+  return [
+    ...new Set(
+      roles
+        .filter(Boolean)
+        .map(normalizeRole)
+    ),
+  ];
 }
 
-function getDashboard(role, selectedType, backendRedirect) {
+/* =========================================================
+   DASHBOARD ACCESS VALIDATION
+========================================================= */
+
+function getDashboard(roles, selectedType, backendRedirect) {
   const ownerRoles = [
     "organization_admin",
     "org_admin",
@@ -84,38 +102,41 @@ function getDashboard(role, selectedType, backendRedirect) {
 
   const employeeRoles = [
     "employee",
+    "manager",
     "requester",
   ];
 
-  const isOwner = role.some((item) =>
-    ownerRoles.includes(item)
+  const isOwner = roles.some((role) =>
+    ownerRoles.includes(role)
   );
 
-  const isEmployee = role.some((item) =>
-    employeeRoles.includes(item)
+  const isEmployee = roles.some((role) =>
+    employeeRoles.includes(role)
   );
 
+  // Organization Owner login
   if (selectedType === "owner") {
     if (!isOwner) {
       throw new Error(
-        "This account does not have organization owner access. Please select Employee or use an organization owner account."
+        "This account does not have Organization Owner access. Please select Employee or use an organization owner account."
       );
     }
 
     return "/organization/dashboard";
   }
 
+  // Individual Employee login
   if (selectedType === "employee") {
     if (!isEmployee) {
       throw new Error(
-        "This account does not have employee access. Please select Organization Owner or use an employee account."
+        "This account does not have Employee access. Please use an individual employee account."
       );
     }
 
     return "/employee/dashboard";
   }
 
-  // A backend-provided redirect is used only if its role is supported.
+  // Fallback for supported backend redirects
   if (isOwner) return "/organization/dashboard";
   if (isEmployee) return "/employee/dashboard";
 
@@ -128,9 +149,15 @@ function getDashboard(role, selectedType, backendRedirect) {
   }
 
   throw new Error(
-    `Unsupported account role: ${role.join(", ") || "not provided"}. Please contact your organization administrator.`
+    `Unsupported account role: ${
+      roles.join(", ") || "not provided"
+    }. Please contact your administrator.`
   );
 }
+
+/* =========================================================
+   LOGIN COMPONENT
+========================================================= */
 
 export default function Login({ onAuthSuccess }) {
   const navigate = useNavigate();
@@ -145,6 +172,10 @@ export default function Login({ onAuthSuccess }) {
     password: "",
   });
 
+  /* =======================================================
+     INPUT HANDLING
+  ======================================================= */
+
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -156,13 +187,25 @@ export default function Login({ onAuthSuccess }) {
     setError("");
   };
 
+  /* =======================================================
+     ACCOUNT TYPE
+  ======================================================= */
+
   const handleAccountChange = (type) => {
+    if (loading) return;
+
     setAccountType(type);
     setError("");
   };
 
+  /* =======================================================
+     LOGIN SUBMISSION
+  ======================================================= */
+
   const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (loading) return;
 
     setError("");
     setLoading(true);
@@ -177,27 +220,51 @@ export default function Login({ onAuthSuccess }) {
         );
       }
 
-      // Existing TenantOS login payload.
-      // tenantSlug is optional and taken from an existing tenant session.
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new Error(
+          "Please enter a valid email address."
+        );
+      }
+
+      /*
+       * Both account types use the existing backend login.
+       *
+       * Employee login does not send a previously stored
+       * tenant slug, preventing an old organization session
+       * from affecting an individual login.
+       */
       const payload = {
         email,
         password,
       };
 
-      const storedTenant = JSON.parse(
-        localStorage.getItem("tenant") || "null"
-      );
+      /*
+       * Preserve the existing organization login behavior.
+       */
+      if (accountType === "owner") {
+        let storedTenant = null;
 
-      const tenantSlug =
-        storedTenant?.slug ||
-        storedTenant?.tenantSlug ||
-        storedTenant?.tenant_slug;
+        try {
+          storedTenant = JSON.parse(
+            localStorage.getItem("tenant") || "null"
+          );
+        } catch {
+          storedTenant = null;
+        }
 
-      if (tenantSlug) {
-        payload.tenantSlug = tenantSlug;
+        const tenantSlug =
+          storedTenant?.slug ||
+          storedTenant?.tenantSlug ||
+          storedTenant?.tenant_slug;
+
+        if (tenantSlug) {
+          payload.tenantSlug = tenantSlug;
+        }
       }
 
-      // Backend authentication
+      /*
+       * BACKEND AUTHENTICATION
+       */
       const data = await apiRequest("/auth/login", payload);
 
       const token =
@@ -220,26 +287,52 @@ export default function Login({ onAuthSuccess }) {
         );
       }
 
-      // Identify the authenticated user's actual role.
+      /*
+       * CHECK ACTUAL BACKEND ROLE
+       */
       const roles = getUserRoles(user);
 
-      // Resolve the correct dashboard.
+      if (!roles.length) {
+        throw new Error(
+          "Your account role was not provided by the server. Please contact your administrator."
+        );
+      }
+
+      /*
+       * VALIDATE SELECTED ACCOUNT TYPE
+       */
       const dashboard = getDashboard(
         roles,
         accountType,
         data?.redirectTo || data?.redirect_to
       );
 
-      // Save authenticated session.
+      /*
+       * CLEAR PREVIOUS AUTHENTICATION TOKENS
+       */
       localStorage.removeItem("token");
       localStorage.removeItem("accessToken");
       localStorage.removeItem("authToken");
 
+      /*
+       * SAVE NEW AUTHENTICATION SESSION
+       */
       localStorage.setItem("token", token);
       localStorage.setItem("accessToken", token);
       localStorage.setItem("authToken", token);
 
-      localStorage.setItem("user", JSON.stringify(user));
+      localStorage.setItem(
+        "user",
+        JSON.stringify(user)
+      );
+
+      /*
+       * Prevent an old organization tenant from remaining
+       * active when an individual employee logs in.
+       */
+      if (accountType === "employee") {
+        localStorage.removeItem("tenant");
+      }
 
       if (tenant) {
         localStorage.setItem(
@@ -248,8 +341,10 @@ export default function Login({ onAuthSuccess }) {
         );
       }
 
-      // Notify application authentication context.
-      if (onAuthSuccess) {
+      /*
+       * UPDATE AUTHENTICATION CONTEXT
+       */
+      if (typeof onAuthSuccess === "function") {
         await onAuthSuccess({
           ...data,
           token,
@@ -258,7 +353,9 @@ export default function Login({ onAuthSuccess }) {
         });
       }
 
-      // Navigate to the selected account dashboard.
+      /*
+       * NAVIGATE TO CORRECT DASHBOARD
+       */
       navigate(dashboard, {
         replace: true,
         state: {
@@ -277,6 +374,10 @@ export default function Login({ onAuthSuccess }) {
       setLoading(false);
     }
   };
+
+  /* =======================================================
+     UI
+  ======================================================= */
 
   return (
     <main className="tenant-login-page">
@@ -312,6 +413,7 @@ export default function Login({ onAuthSuccess }) {
 
             <div className="login-feature">
               <div className="login-feature-icon">01</div>
+
               <div>
                 <h3>Independent Workspaces</h3>
                 <p>
@@ -322,6 +424,7 @@ export default function Login({ onAuthSuccess }) {
 
             <div className="login-feature">
               <div className="login-feature-icon">02</div>
+
               <div>
                 <h3>Secure Access Control</h3>
                 <p>
@@ -332,6 +435,7 @@ export default function Login({ onAuthSuccess }) {
 
             <div className="login-feature">
               <div className="login-feature-icon">03</div>
+
               <div>
                 <h3>Scalable Architecture</h3>
                 <p>
@@ -380,6 +484,8 @@ export default function Login({ onAuthSuccess }) {
 
           <div className="login-account-options">
 
+            {/* ORGANIZATION OWNER */}
+
             <button
               type="button"
               className={`login-account-card ${
@@ -412,11 +518,11 @@ export default function Login({ onAuthSuccess }) {
               </div>
 
               <span className="login-account-radio">
-                {accountType === "owner" && (
-                  <span />
-                )}
+                {accountType === "owner" && <span />}
               </span>
             </button>
+
+            {/* INDIVIDUAL EMPLOYEE */}
 
             <button
               type="button"
@@ -443,13 +549,11 @@ export default function Login({ onAuthSuccess }) {
 
               <div className="login-account-info">
                 <strong>Employee</strong>
-                <span>Access your workspace</span>
+                <span>Access your personal workspace</span>
               </div>
 
               <span className="login-account-radio">
-                {accountType === "employee" && (
-                  <span />
-                )}
+                {accountType === "employee" && <span />}
               </span>
             </button>
 
@@ -476,6 +580,7 @@ export default function Login({ onAuthSuccess }) {
                 onChange={handleChange}
                 autoComplete="email"
                 required
+                disabled={loading}
               />
             </div>
 
@@ -494,6 +599,7 @@ export default function Login({ onAuthSuccess }) {
                   onChange={handleChange}
                   autoComplete="current-password"
                   required
+                  disabled={loading}
                 />
 
                 <button
@@ -502,6 +608,7 @@ export default function Login({ onAuthSuccess }) {
                   onClick={() =>
                     setShowPassword((previous) => !previous)
                   }
+                  disabled={loading}
                   aria-label={
                     showPassword ? "Hide password" : "Show password"
                   }
@@ -523,20 +630,27 @@ export default function Login({ onAuthSuccess }) {
               </div>
             )}
 
-            {/* SUBMIT */}
+            {/* SUBMIT BUTTON */}
 
             <button
               type="submit"
               className="login-submit-button"
               disabled={loading}
             >
-              {loading
-                ? "Authenticating..."
-                : accountType === "owner"
-                  ? "Sign in as Organization Owner"
-                  : "Sign in as Employee"}
+              {loading ? (
+                <>
+                  <span className="login-spinner" />
+                  Authenticating...
+                </>
+              ) : (
+                <>
+                  {accountType === "owner"
+                    ? "Sign in as Organization Owner"
+                    : "Sign in as Employee"}
 
-              {!loading && <span>→</span>}
+                  <span>→</span>
+                </>
+              )}
             </button>
 
           </form>
