@@ -1,7 +1,9 @@
+
 import { Router } from "express";
 
 import {
   register,
+  registerIndividual,
   login,
   getMe,
   logout,
@@ -13,12 +15,27 @@ import {
 
 const router = Router();
 
-// Public routes
+// ==========================================
+// Public Routes
+// ==========================================
+
+// Organization registration
 router.post("/register", register);
+
+// Individual / Employee registration
+router.post("/register/individual", registerIndividual);
+
+// Login for organization and individual users
 router.post("/login", login);
 
-// Protected routes
+// ==========================================
+// Protected Routes
+// ==========================================
+
+// Get logged-in user details
 router.get("/me", authenticate, getMe);
+
+// Logout
 router.post("/logout", authenticate, logout);
 
 export default router;

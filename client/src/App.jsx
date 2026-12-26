@@ -11,6 +11,7 @@ import {
 import LandingPage from "./pages/LandingPage";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import IndividualRegister from "./pages/IndividualRegister";
 
 // Dashboard pages
 import OrganizationDashboard from "./pages/OrganizationDashboard";
@@ -85,7 +86,6 @@ function ProtectedRoute({ children, allowedRoles = [] }) {
     console.error("Unable to read logged-in user:", error);
   }
 
-  // Require user information for role-based dashboard access.
   if (!user) {
     return <Navigate to="/login" replace />;
   }
@@ -122,16 +122,34 @@ function App() {
           element={<LandingPage />}
         />
 
-        {/* SEPARATE LOGIN PAGE */}
+        {/* LOGIN PAGE */}
         <Route
           path="/login"
           element={<Login />}
         />
 
-        {/* SEPARATE REGISTRATION PAGE */}
+        {/* ORGANIZATION REGISTRATION */}
         <Route
           path="/register"
           element={<Register />}
+        />
+
+        {/* ORGANIZATION REGISTRATION ALIAS */}
+        <Route
+          path="/register-organization"
+          element={<Register />}
+        />
+
+        {/* INDIVIDUAL / NORMAL USER REGISTRATION */}
+        <Route
+          path="/register-individual"
+          element={<IndividualRegister />}
+        />
+
+        {/* OPTIONAL INDIVIDUAL REGISTRATION ALIAS */}
+        <Route
+          path="/register-personal"
+          element={<IndividualRegister />}
         />
 
         {/* ORGANIZATION OWNER DASHBOARD */}

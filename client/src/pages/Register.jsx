@@ -58,6 +58,7 @@ async function apiRequest(endpoint, payload) {
 export default function Register({ onAuthSuccess }) {
   const navigate = useNavigate();
 
+  const [accountType, setAccountType] = useState("organization");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -65,9 +66,11 @@ export default function Register({ onAuthSuccess }) {
 
   const [form, setForm] = useState({
     username: "",
+    name: "",
     email: "",
     companyName: "",
     password: "",
+    confirmPassword: "",
     companySize: "",
     memberCount: "",
   });
@@ -84,7 +87,13 @@ export default function Register({ onAuthSuccess }) {
     setSuccess("");
   };
 
-  // Save authenticated session
+  const changeAccountType = (type) => {
+    setAccountType(type);
+    setError("");
+    setSuccess("");
+    setShowPassword(false);
+  };
+
   const saveSession = (data) => {
     const token =
       data?.accessToken ||
@@ -121,8 +130,87 @@ export default function Register({ onAuthSuccess }) {
     return { token, user, tenant };
   };
 
-  // Complete registration
-  const registerCompany = async (event) => {
+  const registerOrganization = async () => {
+    const username = form.username.trim();
+    const email = form.email.trim().toLowerCase();
+    const companyName = form.companyName.trim();
+    const password = form.password;
+    const companySize = form.companySize;
+    const memberCount = Number(form.memberCount);
+
+    if (
+      !username ||
+      !email ||
+      !companyName ||
+      !password ||
+      !companySize ||
+      !form.memberCount
+    ) {
+      throw new Error("Please complete all organization registration fields.");
+    }
+
+    if (password.length < 8) {
+      throw new Error("Password must contain at least 8 characters.");
+    }
+
+    if (
+      !Number.isInteger(memberCount) ||
+      memberCount < 1 ||
+      memberCount > 100000
+    ) {
+      throw new Error("Enter a valid number of team members.");
+    }
+
+    const tenantSlug = createSlug(companyName);
+
+    if (!tenantSlug) {
+      throw new Error("Please enter a valid company name.");
+    }
+
+    const payload = {
+      username,
+      name: username,
+      email,
+      password,
+      companyName,
+      tenantName: companyName,
+      tenantSlug,
+      companySize,
+      memberCount,
+    };
+
+    return apiRequest("/auth/register", payload);
+  };
+
+  const registerIndividual = async () => {
+    const name = form.name.trim();
+    const email = form.email.trim().toLowerCase();
+    const password = form.password;
+    const confirmPassword = form.confirmPassword;
+
+    if (!name || !email || !password || !confirmPassword) {
+      throw new Error("Please complete all personal registration fields.");
+    }
+
+    if (password.length < 8) {
+      throw new Error("Password must contain at least 8 characters.");
+    }
+
+    if (password !== confirmPassword) {
+      throw new Error("Passwords do not match.");
+    }
+
+    // This endpoint must be implemented by your backend.
+    return apiRequest("/auth/register/individual", {
+      name,
+      username: name,
+      email,
+      password,
+      accountType: "individual",
+    });
+  };
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     setError("");
@@ -130,69 +218,11 @@ export default function Register({ onAuthSuccess }) {
     setLoading(true);
 
     try {
-      const username = form.username.trim();
-      const email = form.email.trim().toLowerCase();
-      const companyName = form.companyName.trim();
-      const password = form.password;
-      const companySize = form.companySize;
-      const memberCount = Number(form.memberCount);
+      const data =
+        accountType === "organization"
+          ? await registerOrganization()
+          : await registerIndividual();
 
-      // Validation
-      if (
-        !username ||
-        !email ||
-        !companyName ||
-        !password ||
-        !companySize ||
-        !form.memberCount
-      ) {
-        throw new Error(
-          "Please complete all company registration fields."
-        );
-      }
-
-      if (password.length < 8) {
-        throw new Error(
-          "Password must contain at least 8 characters."
-        );
-      }
-
-      if (
-        !Number.isInteger(memberCount) ||
-        memberCount < 1 ||
-        memberCount > 100000
-      ) {
-        throw new Error(
-          "Enter a valid number of team members."
-        );
-      }
-
-      const tenantSlug = createSlug(companyName);
-
-      if (!tenantSlug) {
-        throw new Error("Please enter a valid company name.");
-      }
-
-      // Existing backend registration payload
-      const payload = {
-        username,
-        name: username,
-        email,
-        password,
-        companyName,
-        tenantName: companyName,
-        tenantSlug,
-        companySize,
-        memberCount,
-      };
-
-      // Backend API
-      const data = await apiRequest(
-        "/auth/register",
-        payload
-      );
-
-      // Save session
       const session = saveSession(data);
 
       if (onAuthSuccess) {
@@ -202,20 +232,27 @@ export default function Register({ onAuthSuccess }) {
         });
       }
 
-      setSuccess("Company registered successfully!");
+      setSuccess(
+        accountType === "organization"
+          ? "Organization registered successfully!"
+          : "Your account has been created successfully!"
+      );
 
-      // Redirect to organization dashboard
-      navigate("/organization/dashboard", {
-        replace: true,
-        state: {
-          justRegistered: true,
-          tenant: session.tenant,
-        },
-      });
+      navigate(
+        accountType === "organization"
+          ? "/organization/dashboard"
+          : "/employee/dashboard",
+        {
+          replace: true,
+          state: {
+            justRegistered: true,
+            tenant: session.tenant,
+          },
+        }
+      );
     } catch (err) {
       setError(
-        err.message ||
-          "Something went wrong. Please try again."
+        err.message || "Something went wrong. Please try again."
       );
     } finally {
       setLoading(false);
@@ -224,12 +261,9 @@ export default function Register({ onAuthSuccess }) {
 
   return (
     <main className="tenant-auth-page">
-
       {/* LEFT BRAND SECTION */}
-
       <section className="tenant-brand-section">
         <div className="tenant-brand-content">
-
           <div className="tenant-logo">
             <div className="tenant-logo-icon">T</div>
             <span>TenantOS</span>
@@ -237,29 +271,29 @@ export default function Register({ onAuthSuccess }) {
 
           <div className="tenant-brand-heading">
             <span className="tenant-eyebrow">
-              MULTI-TENANT SAAS PLATFORM
+              YOUR WORKSPACE. YOUR CONTROL.
             </span>
 
             <h1>
-              One platform.
+              Work smarter.
               <br />
-              <span>Every organization.</span>
+              <span>Grow without limits.</span>
             </h1>
 
             <p>
-              Simplify organization management with a secure,
-              scalable and intelligent multi-tenant workspace.
+              One intelligent platform for individuals and
+              organizations to collaborate, manage work, and
+              stay connected.
             </p>
           </div>
 
           <div className="tenant-feature-list">
-
             <div className="tenant-feature">
               <div className="tenant-feature-icon">01</div>
               <div>
-                <h3>Independent Workspaces</h3>
+                <h3>One Connected Workspace</h3>
                 <p>
-                  Keep every organization and its data separate.
+                  Bring your work, people, and productivity together.
                 </p>
               </div>
             </div>
@@ -267,9 +301,9 @@ export default function Register({ onAuthSuccess }) {
             <div className="tenant-feature">
               <div className="tenant-feature-icon">02</div>
               <div>
-                <h3>Secure Access Control</h3>
+                <h3>Secure by Design</h3>
                 <p>
-                  Manage permissions with role-based access.
+                  Keep your account protected with controlled access.
                 </p>
               </div>
             </div>
@@ -277,28 +311,24 @@ export default function Register({ onAuthSuccess }) {
             <div className="tenant-feature">
               <div className="tenant-feature-icon">03</div>
               <div>
-                <h3>Scalable Architecture</h3>
+                <h3>Built to Scale</h3>
                 <p>
-                  Grow your organization without complexity.
+                  Start individually or build a workspace for your team.
                 </p>
               </div>
             </div>
-
           </div>
 
           <div className="tenant-brand-footer">
             <span>© 2026 TenantOS</span>
-            <span>Built for modern organizations</span>
+            <span>Built for modern work</span>
           </div>
-
         </div>
       </section>
 
       {/* RIGHT REGISTRATION SECTION */}
-
       <section className="tenant-auth-section">
         <div className="tenant-auth-container">
-
           <div className="tenant-mobile-logo">
             <div className="tenant-logo-icon">T</div>
             <span>TenantOS</span>
@@ -306,147 +336,197 @@ export default function Register({ onAuthSuccess }) {
 
           <div className="tenant-auth-header">
             <span className="tenant-welcome-label">
-              COMPANY REGISTRATION
+              CREATE YOUR ACCOUNT
             </span>
 
-            <h2>Register your company</h2>
+            <h2>Get started with TenantOS</h2>
 
             <p>
-              Create your organization's private workspace on
-              TenantOS.
+              Choose how you want to use your workspace.
             </p>
           </div>
 
-          <form
-            onSubmit={registerCompany}
-            className="tenant-auth-form"
-          >
+          {/* ACCOUNT TYPE SELECTOR */}
+          <div className="tenant-account-selector">
+            <button
+              type="button"
+              className={`tenant-account-option ${
+                accountType === "organization" ? "active" : ""
+              }`}
+              onClick={() => changeAccountType("organization")}
+              disabled={loading}
+              aria-pressed={accountType === "organization"}
+            >
+              <span className="tenant-option-icon">▦</span>
+              <span className="tenant-option-copy">
+                <strong>Organization</strong>
+                <small>For companies and teams</small>
+              </span>
+              <span className="tenant-option-check">
+                {accountType === "organization" ? "✓" : ""}
+              </span>
+            </button>
 
-            {/* USERNAME */}
+            <button
+              type="button"
+              className={`tenant-account-option ${
+                accountType === "individual" ? "active" : ""
+              }`}
+              onClick={() => changeAccountType("individual")}
+              disabled={loading}
+              aria-pressed={accountType === "individual"}
+            >
+              <span className="tenant-option-icon">◉</span>
+              <span className="tenant-option-copy">
+                <strong>Individual</strong>
+                <small>For personal accounts</small>
+              </span>
+              <span className="tenant-option-check">
+                {accountType === "individual" ? "✓" : ""}
+              </span>
+            </button>
+          </div>
 
-            <div className="tenant-form-group">
-              <label htmlFor="username">
-                Username
-              </label>
-
-              <input
-                id="username"
-                name="username"
-                type="text"
-                placeholder="Enter your username"
-                value={form.username}
-                onChange={handleChange}
-                autoComplete="username"
-                maxLength={80}
-                required
-              />
+          <div className="tenant-form-intro">
+            <div>
+              <h3>
+                {accountType === "organization"
+                  ? "Register your organization"
+                  : "Create your personal account"}
+              </h3>
+              <p>
+                {accountType === "organization"
+                  ? "Set up a dedicated workspace for your team."
+                  : "Create an account and access your personal workspace."}
+              </p>
             </div>
+            <span className="tenant-form-step">01 / 01</span>
+          </div>
 
-            {/* COMPANY NAME */}
+          <form onSubmit={handleSubmit} className="tenant-auth-form">
+            {accountType === "organization" ? (
+              <>
+                <div className="tenant-form-grid">
+                  <div className="tenant-form-group">
+                    <label htmlFor="username">Username</label>
+                    <input
+                      id="username"
+                      name="username"
+                      type="text"
+                      placeholder="Enter your username"
+                      value={form.username}
+                      onChange={handleChange}
+                      autoComplete="username"
+                      maxLength={80}
+                      required
+                    />
+                  </div>
+
+                  <div className="tenant-form-group">
+                    <label htmlFor="companyName">Company Name</label>
+                    <input
+                      id="companyName"
+                      name="companyName"
+                      type="text"
+                      placeholder="Enter company name"
+                      value={form.companyName}
+                      onChange={handleChange}
+                      autoComplete="organization"
+                      maxLength={150}
+                      required
+                    />
+                    {form.companyName.trim() && (
+                      <small>
+                        Workspace ID: {createSlug(form.companyName)}
+                      </small>
+                    )}
+                  </div>
+                </div>
+
+                <div className="tenant-form-group">
+                  <label htmlFor="email">Work Email Address</label>
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    placeholder="name@company.com"
+                    value={form.email}
+                    onChange={handleChange}
+                    autoComplete="email"
+                    required
+                  />
+                </div>
+
+                <div className="tenant-form-grid">
+                  <div className="tenant-form-group">
+                    <label htmlFor="companySize">Company Size</label>
+                    <select
+                      id="companySize"
+                      name="companySize"
+                      value={form.companySize}
+                      onChange={handleChange}
+                      required
+                    >
+                      <option value="">Select company size</option>
+                      {COMPANY_SIZES.map((size) => (
+                        <option key={size.value} value={size.value}>
+                          {size.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="tenant-form-group">
+                    <label htmlFor="memberCount">Team Members</label>
+                    <input
+                      id="memberCount"
+                      name="memberCount"
+                      type="number"
+                      min="1"
+                      max="100000"
+                      placeholder="Example: 25"
+                      value={form.memberCount}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="tenant-form-group">
+                  <label htmlFor="name">Full Name</label>
+                  <input
+                    id="name"
+                    name="name"
+                    type="text"
+                    placeholder="Enter your full name"
+                    value={form.name}
+                    onChange={handleChange}
+                    autoComplete="name"
+                    maxLength={100}
+                    required
+                  />
+                </div>
+
+                <div className="tenant-form-group">
+                  <label htmlFor="email">Email Address</label>
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    placeholder="you@example.com"
+                    value={form.email}
+                    onChange={handleChange}
+                    autoComplete="email"
+                    required
+                  />
+                </div>
+              </>
+            )}
 
             <div className="tenant-form-group">
-              <label htmlFor="companyName">
-                Company Name
-              </label>
-
-              <input
-                id="companyName"
-                name="companyName"
-                type="text"
-                placeholder="Enter your company name"
-                value={form.companyName}
-                onChange={handleChange}
-                autoComplete="organization"
-                maxLength={150}
-                required
-              />
-
-              {form.companyName.trim() && (
-                <small>
-                  Workspace ID: {createSlug(form.companyName)}
-                </small>
-              )}
-            </div>
-
-            {/* EMAIL */}
-
-            <div className="tenant-form-group">
-              <label htmlFor="email">
-                Email Address
-              </label>
-
-              <input
-                id="email"
-                name="email"
-                type="email"
-                placeholder="name@company.com"
-                value={form.email}
-                onChange={handleChange}
-                autoComplete="email"
-                required
-              />
-            </div>
-
-            {/* COMPANY SIZE */}
-
-            <div className="tenant-form-group">
-              <label htmlFor="companySize">
-                Company Size
-              </label>
-
-              <select
-                id="companySize"
-                name="companySize"
-                value={form.companySize}
-                onChange={handleChange}
-                required
-              >
-                <option value="">
-                  Select company size
-                </option>
-
-                {COMPANY_SIZES.map((size) => (
-                  <option
-                    key={size.value}
-                    value={size.value}
-                  >
-                    {size.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* MEMBER COUNT */}
-
-            <div className="tenant-form-group">
-              <label htmlFor="memberCount">
-                Number of Team Members
-              </label>
-
-              <input
-                id="memberCount"
-                name="memberCount"
-                type="number"
-                min="1"
-                max="100000"
-                placeholder="Example: 25"
-                value={form.memberCount}
-                onChange={handleChange}
-                required
-              />
-
-              <small>
-                How many members will use your company workspace?
-              </small>
-            </div>
-
-            {/* PASSWORD */}
-
-            <div className="tenant-form-group">
-              <label htmlFor="password">
-                Set Password
-              </label>
-
+              <label htmlFor="password">Password</label>
               <div className="tenant-password-wrapper">
                 <input
                   id="password"
@@ -463,63 +543,65 @@ export default function Register({ onAuthSuccess }) {
                 <button
                   type="button"
                   className="tenant-password-toggle"
-                  onClick={() =>
-                    setShowPassword((value) => !value)
-                  }
-                  aria-label={
-                    showPassword ? "Hide password" : "Show password"
-                  }
+                  onClick={() => setShowPassword((value) => !value)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
-
-              <small>
-                Use at least 8 characters.
-              </small>
+              <small>Use at least 8 characters.</small>
             </div>
 
-            {/* ERROR */}
+            {accountType === "individual" && (
+              <div className="tenant-form-group">
+                <label htmlFor="confirmPassword">Confirm Password</label>
+                <input
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Re-enter your password"
+                  value={form.confirmPassword}
+                  onChange={handleChange}
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                />
+              </div>
+            )}
 
             {error && (
-              <div
-                className="tenant-message tenant-error"
-                role="alert"
-              >
+              <div className="tenant-message tenant-error" role="alert">
+                <span>!</span>
                 {error}
               </div>
             )}
 
-            {/* SUCCESS */}
-
             {success && (
-              <div
-                className="tenant-message tenant-success"
-                role="status"
-              >
+              <div className="tenant-message tenant-success" role="status">
                 {success}
               </div>
             )}
-
-            {/* REGISTER BUTTON */}
 
             <button
               type="submit"
               className="tenant-submit-button"
               disabled={loading}
             >
-              {loading ? "Please wait..." : "Register Company"}
-
+              {loading
+                ? "Creating your account..."
+                : accountType === "organization"
+                ? "Create Organization"
+                : "Create Individual Account"}
               {!loading && <span>→</span>}
             </button>
 
+            <p className="tenant-terms">
+              By continuing, you agree to the TenantOS terms and privacy policy.
+            </p>
           </form>
-
-          {/* LOGIN REDIRECT */}
 
           <div className="tenant-auth-bottom">
             Already have an account?
-
             <button
               type="button"
               onClick={() => navigate("/login")}
@@ -531,12 +613,10 @@ export default function Register({ onAuthSuccess }) {
 
           <div className="tenant-security-note">
             <span>♢</span>
-            Secure organization access powered by TenantOS
+            Secure access powered by TenantOS
           </div>
-
         </div>
       </section>
-
     </main>
   );
 }
