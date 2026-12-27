@@ -6,6 +6,36 @@ import React, {
   useState,
 } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  LayoutDashboard,
+  Building2,
+  Mail,
+  Bell,
+  UserRound,
+  LogOut,
+  RefreshCw,
+  Search,
+  CheckCircle2,
+  Clock3,
+  XCircle,
+  ShieldCheck,
+  ArrowUpRight,
+  ChevronRight,
+  BriefcaseBusiness,
+  CalendarDays,
+  Users,
+  LockKeyhole,
+  Save,
+  Check,
+  X,
+  Menu,
+  CircleHelp,
+  Activity,
+  FileText,
+  Eye,
+  EyeOff,
+  Sparkles,
+} from "lucide-react";
 import "./EmployeeDashboard.css";
 
 const API_BASE = (
@@ -22,6 +52,14 @@ const ENDPOINTS = {
   invitations: `${API_BASE}/invitations/me`,
   notifications: `${API_BASE}/notifications/me`,
 };
+
+const NAV_ITEMS = [
+  { id: "dashboard", label: "Overview", icon: LayoutDashboard },
+  { id: "organizations", label: "My organizations", icon: Building2 },
+  { id: "invitations", label: "Invitations", icon: Mail },
+  { id: "notifications", label: "Notifications", icon: Bell },
+  { id: "account", label: "My account", icon: UserRound },
+];
 
 function getToken() {
   return (
@@ -115,11 +153,15 @@ function formatCurrency(value, currency = "INR") {
 
   if (!Number.isFinite(amount)) return "—";
 
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(amount);
+  try {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `₹${amount.toLocaleString("en-IN")}`;
+  }
 }
 
 function formatDate(value) {
@@ -146,7 +188,36 @@ function getInitials(value) {
 }
 
 function getErrorMessage(error) {
-  return error?.message || "Something went wrong.";
+  return error?.message || "Something went wrong. Please try again.";
+}
+
+function getOrganizationName(organization) {
+  return (
+    organization?.organizationName ||
+    organization?.companyName ||
+    organization?.tenant?.name ||
+    organization?.tenantName ||
+    organization?.name ||
+    "Organization"
+  );
+}
+
+function getOrganizationRole(organization) {
+  return (
+    organization?.roleName ||
+    organization?.role_name ||
+    organization?.customRole?.name ||
+    organization?.role ||
+    "Member"
+  );
+}
+
+function getInvitationStatus(invitation) {
+  return String(invitation?.status || "pending").toLowerCase();
+}
+
+function getInvitationId(invitation) {
+  return invitation?._id || invitation?.id || "";
 }
 
 export default function EmployeeDashboard() {
@@ -154,6 +225,7 @@ export default function EmployeeDashboard() {
 
   const [user, setUser] = useState(getStoredUser);
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [tasks, setTasks] = useState([]);
   const [organizations, setOrganizations] = useState([]);
@@ -181,13 +253,13 @@ export default function EmployeeDashboard() {
     confirmPassword: "",
   });
 
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [processingInvitation, setProcessingInvitation] = useState("");
-
+  const [switchingOrganization, setSwitchingOrganization] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
-
-  const token = getToken();
 
   const employeeName =
     [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
@@ -197,100 +269,112 @@ export default function EmployeeDashboard() {
     "Employee";
 
   const employeeEmail = user?.email || "Email unavailable";
-  const employeeRole = user?.role || "Employee";
+  const employeeRole =
+    user?.roleName ||
+    user?.role_name ||
+    user?.role ||
+    "Employee";
+
   const initials = getInitials(employeeName);
 
-  // ------------------------------------------
+  // --------------------------------------------------
   // API HELPER
-  // ------------------------------------------
+  // --------------------------------------------------
 
-  const apiRequest = useCallback(async (url, options = {}) => {
-    const currentToken = getToken();
+  const apiRequest = useCallback(
+    async (url, options = {}) => {
+      const currentToken = getToken();
 
-    if (!currentToken) {
-      throw new Error("Your session has expired. Please sign in again.");
-    }
+      if (!currentToken) {
+        throw new Error("Your session has expired. Please sign in again.");
+      }
 
-    const response = await fetch(url, {
-      credentials: "include",
-      ...options,
-      headers: {
-        Accept: "application/json",
-        ...(options.body ? { "Content-Type": "application/json" } : {}),
-        Authorization: `Bearer ${currentToken}`,
-        ...options.headers,
-      },
-    });
+      const response = await fetch(url, {
+        credentials: "include",
+        ...options,
+        headers: {
+          Accept: "application/json",
+          ...(options.body
+            ? { "Content-Type": "application/json" }
+            : {}),
+          Authorization: `Bearer ${currentToken}`,
+          ...options.headers,
+        },
+      });
 
-    const result = await response.json().catch(() => ({}));
+      const result = await response.json().catch(() => ({}));
 
-    if (response.status === 401) {
-      localStorage.removeItem("token");
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("authToken");
-      localStorage.removeItem("user");
-      localStorage.removeItem("tenant");
+      if (response.status === 401) {
+        [
+          "token",
+          "accessToken",
+          "authToken",
+          "user",
+          "tenant",
+        ].forEach((key) => localStorage.removeItem(key));
 
-      navigate("/login", { replace: true });
-      throw new Error("Your session has expired. Please sign in again.");
-    }
+        navigate("/login", { replace: true });
+        throw new Error("Your session has expired. Please sign in again.");
+      }
 
-    if (!response.ok || result?.success === false) {
-      throw new Error(
-        result?.message ||
-          result?.error ||
-          `Request failed (${response.status}).`
-      );
-    }
+      if (!response.ok || result?.success === false) {
+        throw new Error(
+          result?.message ||
+            result?.error ||
+            `Request failed (${response.status}).`
+        );
+      }
 
-    return result;
-  }, [navigate]);
+      return result;
+    },
+    [navigate]
+  );
 
-  // ------------------------------------------
+  // --------------------------------------------------
   // LOAD ACCOUNT
-  // ------------------------------------------
+  // --------------------------------------------------
 
   const loadAccount = useCallback(async () => {
     const result = await apiRequest(ENDPOINTS.me);
     const data = unwrap(result);
-
     const currentUser = data?.user || data;
 
-    if (currentUser && typeof currentUser === "object") {
-      setUser((previous) => ({
-        ...previous,
-        ...currentUser,
-      }));
+    if (!currentUser || typeof currentUser !== "object") return;
 
-      localStorage.setItem("user", JSON.stringify({
+    setUser((previous) => ({
+      ...previous,
+      ...currentUser,
+    }));
+
+    localStorage.setItem(
+      "user",
+      JSON.stringify({
         ...getStoredUser(),
         ...currentUser,
-      }));
+      })
+    );
 
-      if (data?.tenant) {
-        localStorage.setItem("tenant", JSON.stringify(data.tenant));
-      }
-
-      setProfileForm({
-        first_name: currentUser.first_name || "",
-        last_name: currentUser.last_name || "",
-        username: currentUser.username || "",
-      });
+    if (data?.tenant) {
+      localStorage.setItem("tenant", JSON.stringify(data.tenant));
     }
+
+    setProfileForm({
+      first_name: currentUser.first_name || "",
+      last_name: currentUser.last_name || "",
+      username: currentUser.username || "",
+    });
   }, [apiRequest]);
 
-  // ------------------------------------------
+  // --------------------------------------------------
   // LOAD DASHBOARD DATA
-  // ------------------------------------------
+  // --------------------------------------------------
 
   const loadTasks = useCallback(async () => {
     const result = await apiRequest(
       `${ENDPOINTS.tasks}?limit=100&offset=0`
     );
 
-    setTasks(
-      getArray(result, ["tasks", "records", "items"])
-    );
+    setTasks(getArray(result, ["tasks", "records", "items"]));
   }, [apiRequest]);
 
   const loadOrganizations = useCallback(async () => {
@@ -317,74 +401,114 @@ export default function EmployeeDashboard() {
     );
   }, [apiRequest]);
 
-  const loadDashboard = useCallback(async (isRefresh = false) => {
-    if (!getToken()) {
-      navigate("/login", { replace: true });
-      return;
-    }
-
-    if (isRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-
-    setError("");
-    setActionError("");
-    setActionMessage("");
-
-    try {
-      // Account is required. Other sections load independently.
-      await loadAccount();
-
-      const results = await Promise.allSettled([
-        loadTasks(),
-        loadOrganizations(),
-        loadInvitations(),
-        loadNotifications(),
-      ]);
-
-      const failedSections = results
-        .map((result, index) => ({
-          result,
-          name: ["tasks", "organizations", "invitations", "notifications"][index],
-        }))
-        .filter(({ result }) => result.status === "rejected");
-
-      if (failedSections.length) {
-        console.warn(
-          "Some dashboard sections could not be loaded:",
-          failedSections
-        );
-
-        setActionMessage(
-          "Some sections could not be loaded. Check that their backend APIs are available."
-        );
+  const loadDashboard = useCallback(
+    async (isRefresh = false) => {
+      if (!getToken()) {
+        navigate("/login", { replace: true });
+        return;
       }
 
-      setLastUpdated(new Date());
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [
-    navigate,
-    loadAccount,
-    loadTasks,
-    loadOrganizations,
-    loadInvitations,
-    loadNotifications,
-  ]);
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+
+      setError("");
+
+      try {
+        await loadAccount();
+
+        const results = await Promise.allSettled([
+          loadTasks(),
+          loadOrganizations(),
+          loadInvitations(),
+          loadNotifications(),
+        ]);
+
+        const failed = results.filter(
+          (result) => result.status === "rejected"
+        );
+
+        if (failed.length) {
+          console.warn("Some employee dashboard sections failed:", failed);
+          setActionMessage(
+            "Some sections could not be refreshed. Check your connection and try again."
+          );
+        }
+
+        setLastUpdated(new Date());
+      } catch (err) {
+        setError(getErrorMessage(err));
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [
+      navigate,
+      loadAccount,
+      loadTasks,
+      loadOrganizations,
+      loadInvitations,
+      loadNotifications,
+    ]
+  );
 
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
 
-  // ------------------------------------------
-  // TASK FILTERING
-  // ------------------------------------------
+  // --------------------------------------------------
+  // AUTOMATIC REFRESH
+  // --------------------------------------------------
+
+  useEffect(() => {
+    if (!getToken()) return undefined;
+
+    let active = true;
+
+    const refreshData = async () => {
+      if (!active || document.visibilityState !== "visible") return;
+
+      const results = await Promise.allSettled([
+        loadInvitations(),
+        loadOrganizations(),
+        loadNotifications(),
+      ]);
+
+      if (active) {
+        const failed = results.some(
+          (result) => result.status === "rejected"
+        );
+
+        if (!failed) setLastUpdated(new Date());
+      }
+    };
+
+    const interval = window.setInterval(refreshData, 15000);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refreshData();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      document.removeEventListener(
+        "visibilitychange",
+        onVisibilityChange
+      );
+    };
+  }, [loadInvitations, loadOrganizations, loadNotifications]);
+
+  // --------------------------------------------------
+  // FILTERING AND COUNTS
+  // --------------------------------------------------
 
   const filteredTasks = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -430,17 +554,17 @@ export default function EmployeeDashboard() {
     );
   }).length;
 
+  const pendingInvitations = invitations.filter(
+    (item) => getInvitationStatus(item) === "pending"
+  );
+
   const unreadNotifications = notifications.filter(
     (item) => !item.isRead && !item.read
   ).length;
 
-  const pendingInvitations = invitations.filter(
-    (item) => String(item.status || "pending").toLowerCase() === "pending"
-  );
-
-  // ------------------------------------------
-  // PROFILE UPDATE
-  // ------------------------------------------
+  // --------------------------------------------------
+  // PROFILE
+  // --------------------------------------------------
 
   const handleProfileChange = (event) => {
     const { name, value } = event.target;
@@ -480,7 +604,7 @@ export default function EmployeeDashboard() {
         })
       );
 
-      setActionMessage("Your account details were updated.");
+      setActionMessage("Your account details were updated successfully.");
     } catch (err) {
       setActionError(getErrorMessage(err));
     } finally {
@@ -488,9 +612,9 @@ export default function EmployeeDashboard() {
     }
   };
 
-  // ------------------------------------------
-  // PASSWORD CHANGE
-  // ------------------------------------------
+  // --------------------------------------------------
+  // PASSWORD
+  // --------------------------------------------------
 
   const handlePasswordChange = (event) => {
     const { name, value } = event.target;
@@ -508,12 +632,12 @@ export default function EmployeeDashboard() {
     setActionError("");
 
     if (passwordForm.newPassword.length < 8) {
-      setActionError("New password must contain at least 8 characters.");
+      setActionError("Your new password must contain at least 8 characters.");
       return;
     }
 
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      setActionError("New password and confirmation do not match.");
+      setActionError("Your new password and confirmation do not match.");
       return;
     }
 
@@ -534,7 +658,7 @@ export default function EmployeeDashboard() {
         confirmPassword: "",
       });
 
-      setActionMessage("Password changed successfully.");
+      setActionMessage("Your password was changed successfully.");
     } catch (err) {
       setActionError(getErrorMessage(err));
     } finally {
@@ -542,15 +666,15 @@ export default function EmployeeDashboard() {
     }
   };
 
-  // ------------------------------------------
+  // --------------------------------------------------
   // ACCEPT / REJECT INVITATION
-  // ------------------------------------------
+  // --------------------------------------------------
 
   const handleInvitation = async (invitation, action) => {
-    const invitationId = invitation?._id || invitation?.id;
+    const invitationId = getInvitationId(invitation);
 
     if (!invitationId) {
-      setActionError("Invitation ID is missing.");
+      setActionError("The invitation ID is missing.");
       return;
     }
 
@@ -571,7 +695,7 @@ export default function EmployeeDashboard() {
 
       setActionMessage(
         action === "accept"
-          ? "Invitation accepted successfully."
+          ? "Invitation accepted. Your organization membership has been updated."
           : "Invitation rejected successfully."
       );
 
@@ -579,6 +703,7 @@ export default function EmployeeDashboard() {
         loadOrganizations(),
         loadInvitations(),
         loadNotifications(),
+        loadAccount(),
       ]);
     } catch (err) {
       setActionError(getErrorMessage(err));
@@ -587,9 +712,9 @@ export default function EmployeeDashboard() {
     }
   };
 
-  // ------------------------------------------
+  // --------------------------------------------------
   // SWITCH ORGANIZATION
-  // ------------------------------------------
+  // --------------------------------------------------
 
   const handleOrganizationSwitch = async (organization) => {
     const tenantId =
@@ -599,10 +724,11 @@ export default function EmployeeDashboard() {
       organization?.tenant?._id;
 
     if (!tenantId) {
-      setActionError("Organization tenant ID is missing.");
+      setActionError("The organization tenant ID is missing.");
       return;
     }
 
+    setSwitchingOrganization(String(tenantId));
     setActionError("");
     setActionMessage("");
 
@@ -638,12 +764,14 @@ export default function EmployeeDashboard() {
       await loadDashboard(true);
     } catch (err) {
       setActionError(getErrorMessage(err));
+    } finally {
+      setSwitchingOrganization("");
     }
   };
 
-  // ------------------------------------------
-  // MARK NOTIFICATION READ
-  // ------------------------------------------
+  // --------------------------------------------------
+  // NOTIFICATIONS
+  // --------------------------------------------------
 
   const markNotificationRead = async (notification) => {
     const id = notification?._id || notification?.id;
@@ -668,139 +796,221 @@ export default function EmployeeDashboard() {
     }
   };
 
-  // ------------------------------------------
-  // LOGOUT
-  // ------------------------------------------
+  // --------------------------------------------------
+  // LOGOUT AND NAVIGATION
+  // --------------------------------------------------
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("authToken");
-    localStorage.removeItem("user");
-    localStorage.removeItem("tenant");
+    [
+      "token",
+      "accessToken",
+      "authToken",
+      "user",
+      "tenant",
+    ].forEach((key) => localStorage.removeItem(key));
 
     sessionStorage.clear();
     navigate("/login", { replace: true });
   };
 
-  // ------------------------------------------
-  // UI HELPERS
-  // ------------------------------------------
-
   const showTab = (tab) => {
     setActiveTab(tab);
+    setMobileMenuOpen(false);
     setActionMessage("");
     setActionError("");
   };
 
+  const activeLabel =
+    NAV_ITEMS.find((item) => item.id === activeTab)?.label || "Overview";
+
+  // --------------------------------------------------
+  // SHARED MESSAGES
+  // --------------------------------------------------
+
   const renderMessages = () => (
     <>
       {error && (
-        <div className="employee-error">
-          <strong>Dashboard error</strong>
-          <p>{error}</p>
-          <button type="button" onClick={() => loadDashboard(true)}>
+        <div className="ed-alert ed-alert-error" role="alert">
+          <XCircle size={19} />
+          <div>
+            <strong>Unable to load dashboard</strong>
+            <p>{error}</p>
+          </div>
+          <button
+            type="button"
+            className="ed-alert-action"
+            onClick={() => loadDashboard(true)}
+          >
             Try again
           </button>
         </div>
       )}
 
       {actionError && (
-        <div className="employee-error">
+        <div className="ed-alert ed-alert-error" role="alert">
+          <XCircle size={18} />
           <p>{actionError}</p>
+          <button
+            type="button"
+            className="ed-alert-close"
+            onClick={() => setActionError("")}
+            aria-label="Dismiss error"
+          >
+            <X size={17} />
+          </button>
         </div>
       )}
 
       {actionMessage && (
-        <div className="employee-success">
-          {actionMessage}
+        <div className="ed-alert ed-alert-success" role="status">
+          <CheckCircle2 size={18} />
+          <p>{actionMessage}</p>
+          <button
+            type="button"
+            className="ed-alert-close"
+            onClick={() => setActionMessage("")}
+            aria-label="Dismiss message"
+          >
+            <X size={17} />
+          </button>
         </div>
       )}
     </>
   );
 
+  // --------------------------------------------------
+  // DASHBOARD
+  // --------------------------------------------------
+
   const renderDashboard = () => (
     <>
-      <div className="employee-welcome-row">
+      <section className="ed-welcome">
         <div>
-          <div className="employee-eyebrow">EMPLOYEE WORKSPACE</div>
-          <h1>Welcome back, {employeeName.split(" ")[0]}</h1>
-          <p>Manage your tasks, organizations and account activity.</p>
+          <div className="ed-eyebrow">
+            <Sparkles size={14} />
+            YOUR PERSONAL WORKSPACE
+          </div>
+          <h1>
+            Welcome back, <span>{employeeName.split(" ")[0]}</span>
+          </h1>
+          <p>
+            Here's what's happening across your workspace today.
+          </p>
         </div>
 
         <button
           type="button"
-          className="employee-refresh-button"
+          className="ed-button ed-button-secondary"
           onClick={() => loadDashboard(true)}
           disabled={loading || refreshing}
         >
-          ↻ {refreshing ? "Refreshing..." : "Refresh"}
+          <RefreshCw
+            size={16}
+            className={refreshing ? "ed-spin" : ""}
+          />
+          {refreshing ? "Refreshing" : "Refresh"}
         </button>
-      </div>
-
-      <section className="employee-profile-strip">
-        <div className="employee-profile-strip-avatar">{initials}</div>
-        <div className="employee-profile-strip-details">
-          <strong>{employeeName}</strong>
-          <span>{employeeEmail}</span>
-        </div>
-        <div className="employee-profile-strip-role">
-          <span className="employee-status-dot" />
-          {employeeRole}
-        </div>
       </section>
 
-      <section className="employee-stats-grid">
-        <article className="employee-stat-card">
-          <span className="employee-stat-label">Total tasks</span>
-          <strong className="employee-stat-number">
-            {loading ? "—" : tasks.length}
-          </strong>
-          <span className="employee-stat-description">
-            Workflow tasks
-          </span>
-        </article>
-
-        <article className="employee-stat-card">
-          <span className="employee-stat-label">Pending tasks</span>
-          <strong className="employee-stat-number">
-            {loading ? "—" : pendingCount}
-          </strong>
-          <span className="employee-stat-description">
-            Awaiting action
-          </span>
-        </article>
-
-        <article className="employee-stat-card">
-          <span className="employee-stat-label">Completed tasks</span>
-          <strong className="employee-stat-number">
-            {loading ? "—" : completedCount}
-          </strong>
-          <span className="employee-stat-description">
-            Approved, rejected or completed
-          </span>
-        </article>
-
-        <article className="employee-stat-card">
-          <span className="employee-stat-label">Organizations</span>
-          <strong className="employee-stat-number">
-            {organizations.length}
-          </strong>
-          <span className="employee-stat-description">
-            Your company memberships
-          </span>
-        </article>
-      </section>
-
-      <section className="employee-tasks-section">
-        <div className="employee-section-heading">
+      <section className="ed-identity-card">
+        <div className="ed-identity-main">
+          <div className="ed-avatar ed-avatar-large">{initials}</div>
           <div>
-            <h2>Workflow tasks</h2>
-            <p>Tasks assigned to your active workspace.</p>
+            <span className="ed-identity-caption">SIGNED IN AS</span>
+            <h3>{employeeName}</h3>
+            <p>{employeeEmail}</p>
           </div>
+        </div>
+
+        <div className="ed-identity-role">
+          <span className="ed-online-dot" />
+          <span>{employeeRole}</span>
+        </div>
+      </section>
+
+      <section className="ed-stats-grid">
+        <article className="ed-stat-card">
+          <div className="ed-stat-top">
+            <span>Total tasks</span>
+            <span className="ed-stat-icon ed-icon-blue">
+              <FileText size={19} />
+            </span>
+          </div>
+          <strong>{loading ? "—" : tasks.length}</strong>
+          <small>Workflow tasks assigned</small>
+        </article>
+
+        <article className="ed-stat-card">
+          <div className="ed-stat-top">
+            <span>Pending tasks</span>
+            <span className="ed-stat-icon ed-icon-amber">
+              <Clock3 size={19} />
+            </span>
+          </div>
+          <strong>{loading ? "—" : pendingCount}</strong>
+          <small>Awaiting your action</small>
+        </article>
+
+        <article className="ed-stat-card">
+          <div className="ed-stat-top">
+            <span>Completed tasks</span>
+            <span className="ed-stat-icon ed-icon-green">
+              <CheckCircle2 size={19} />
+            </span>
+          </div>
+          <strong>{loading ? "—" : completedCount}</strong>
+          <small>Completed workflow items</small>
+        </article>
+
+        <article className="ed-stat-card">
+          <div className="ed-stat-top">
+            <span>Organizations</span>
+            <span className="ed-stat-icon ed-icon-purple">
+              <Building2 size={19} />
+            </span>
+          </div>
+          <strong>{organizations.length}</strong>
+          <small>Active memberships</small>
+        </article>
+      </section>
+
+      {pendingInvitations.length > 0 && (
+        <button
+          type="button"
+          className="ed-invitation-banner"
+          onClick={() => showTab("invitations")}
+        >
+          <span className="ed-banner-icon">
+            <Mail size={20} />
+          </span>
+          <span className="ed-banner-copy">
+            <strong>
+              You have {pendingInvitations.length} pending{" "}
+              {pendingInvitations.length === 1
+                ? "invitation"
+                : "invitations"}
+            </strong>
+            <small>Review your organization invitations and respond.</small>
+          </span>
+          <span className="ed-banner-action">
+            Review invitations <ArrowUpRight size={16} />
+          </span>
+        </button>
+      )}
+
+      <section className="ed-panel ed-task-panel">
+        <div className="ed-panel-heading">
+          <div>
+            <span className="ed-section-kicker">YOUR WORK</span>
+            <h2>Workflow tasks</h2>
+            <p>Tasks assigned to your current workspace.</p>
+          </div>
+
           {lastUpdated && (
-            <span className="employee-last-updated">
-              Updated {lastUpdated.toLocaleTimeString("en-IN", {
+            <span className="ed-updated">
+              <Activity size={14} />
+              Updated{" "}
+              {lastUpdated.toLocaleTimeString("en-IN", {
                 hour: "2-digit",
                 minute: "2-digit",
               })}
@@ -808,9 +1018,9 @@ export default function EmployeeDashboard() {
           )}
         </div>
 
-        <div className="employee-task-toolbar">
-          <div className="employee-search-box">
-            <span>⌕</span>
+        <div className="ed-task-toolbar">
+          <div className="ed-search">
+            <Search size={17} />
             <input
               type="search"
               placeholder="Search tasks or request number..."
@@ -819,12 +1029,12 @@ export default function EmployeeDashboard() {
             />
           </div>
 
-          <div className="employee-filter-tabs">
+          <div className="ed-filter-tabs">
             {["all", "pending", "completed"].map((item) => (
               <button
                 key={item}
                 type="button"
-                className={taskFilter === item ? "selected" : ""}
+                className={taskFilter === item ? "active" : ""}
                 onClick={() => setTaskFilter(item)}
               >
                 {item[0].toUpperCase() + item.slice(1)}
@@ -833,8 +1043,8 @@ export default function EmployeeDashboard() {
           </div>
         </div>
 
-        <div className="employee-task-table-wrapper">
-          <table className="employee-task-table">
+        <div className="ed-table-wrap">
+          <table className="ed-table">
             <thead>
               <tr>
                 <th>REQUEST / TASK</th>
@@ -847,14 +1057,17 @@ export default function EmployeeDashboard() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="5" className="employee-table-message">
-                    Loading tasks...
+                  <td colSpan="5" className="ed-table-empty">
+                    <span className="ed-inline-loader" />
+                    Loading your tasks...
                   </td>
                 </tr>
               ) : filteredTasks.length === 0 ? (
                 <tr>
-                  <td colSpan="5" className="employee-table-message">
-                    No matching workflow tasks found.
+                  <td colSpan="5" className="ed-table-empty">
+                    <FileText size={23} />
+                    <strong>No matching tasks</strong>
+                    <span>Try changing your search or filter.</span>
                   </td>
                 </tr>
               ) : (
@@ -873,34 +1086,32 @@ export default function EmployeeDashboard() {
                   return (
                     <tr key={getTaskId(task) || index}>
                       <td>
-                        <div className="employee-request-cell">
-                          <div className="employee-request-icon">PR</div>
-                          <div>
+                        <div className="ed-request-cell">
+                          <span className="ed-request-icon">PR</span>
+                          <span>
                             <strong>{getTaskTitle(task)}</strong>
-                            <span>{getTaskNumber(task)}</span>
-                          </div>
+                            <small>{getTaskNumber(task)}</small>
+                          </span>
                         </div>
                       </td>
                       <td>
-                        <span className="employee-stage-text">
+                        <span className="ed-stage">
                           {String(getTaskStage(task)).replaceAll("_", " ")}
                         </span>
                       </td>
-                      <td className="employee-amount-cell">
+                      <td className="ed-amount">
                         {formatCurrency(
                           getTaskAmount(task),
                           task?.currency || "INR"
                         )}
                       </td>
-                      <td className="employee-date-cell">
-                        {formatDate(
-                          task?.created_at ||
-                          task?.createdAt ||
-                          task?.assigned_at
-                        )}
-                      </td>
+                      <td>{formatDate(
+                        task?.created_at ||
+                        task?.createdAt ||
+                        task?.assigned_at
+                      )}</td>
                       <td>
-                        <span className={`employee-task-status ${statusClass}`}>
+                        <span className={`ed-status ed-status-${statusClass}`}>
                           <span />
                           {status.replaceAll("_", " ")}
                         </span>
@@ -913,132 +1124,46 @@ export default function EmployeeDashboard() {
           </table>
         </div>
 
-        <div className="employee-table-footer">
+        <div className="ed-table-footer">
           Showing {filteredTasks.length} of {tasks.length} tasks
         </div>
       </section>
     </>
   );
 
-  const renderAccount = () => (
-    <section className="employee-panel">
-      <div className="employee-section-heading">
-        <div>
-          <h2>My account</h2>
-          <p>Manage your personal information and security.</p>
-        </div>
-      </div>
-
-      <form className="employee-form" onSubmit={handleProfileSave}>
-        <h3>Personal information</h3>
-
-        <label>
-          First name
-          <input
-            name="first_name"
-            value={profileForm.first_name}
-            onChange={handleProfileChange}
-            required
-          />
-        </label>
-
-        <label>
-          Last name
-          <input
-            name="last_name"
-            value={profileForm.last_name}
-            onChange={handleProfileChange}
-          />
-        </label>
-
-        <label>
-          Username
-          <input
-            name="username"
-            value={profileForm.username}
-            onChange={handleProfileChange}
-            minLength={2}
-            maxLength={50}
-            required
-          />
-        </label>
-
-        <label>
-          Email address
-          <input value={employeeEmail} disabled />
-          <small>Email changes are not enabled in this form.</small>
-        </label>
-
-        <button type="submit" disabled={savingProfile}>
-          {savingProfile ? "Saving..." : "Save account details"}
-        </button>
-      </form>
-
-      <form className="employee-form" onSubmit={handlePasswordSubmit}>
-        <h3>Change password</h3>
-
-        <label>
-          Current password
-          <input
-            type="password"
-            name="currentPassword"
-            value={passwordForm.currentPassword}
-            onChange={handlePasswordChange}
-            autoComplete="current-password"
-            required
-          />
-        </label>
-
-        <label>
-          New password
-          <input
-            type="password"
-            name="newPassword"
-            value={passwordForm.newPassword}
-            onChange={handlePasswordChange}
-            minLength={8}
-            autoComplete="new-password"
-            required
-          />
-        </label>
-
-        <label>
-          Confirm new password
-          <input
-            type="password"
-            name="confirmPassword"
-            value={passwordForm.confirmPassword}
-            onChange={handlePasswordChange}
-            minLength={8}
-            autoComplete="new-password"
-            required
-          />
-        </label>
-
-        <button type="submit" disabled={changingPassword}>
-          {changingPassword ? "Updating..." : "Update password"}
-        </button>
-      </form>
-    </section>
-  );
+  // --------------------------------------------------
+  // ORGANIZATIONS
+  // --------------------------------------------------
 
   const renderOrganizations = () => (
-    <section className="employee-panel">
-      <div className="employee-section-heading">
+    <section className="ed-panel">
+      <div className="ed-panel-heading">
         <div>
+          <span className="ed-section-kicker">WORKSPACES</span>
           <h2>My organizations</h2>
-          <p>View your companies and assigned organization roles.</p>
+          <p>
+            View your organization memberships and assigned positions.
+          </p>
         </div>
-        <span className="employee-count">{organizations.length} companies</span>
+        <span className="ed-count-pill">
+          <Building2 size={15} />
+          {organizations.length} organizations
+        </span>
       </div>
 
       {organizations.length === 0 ? (
-        <div className="employee-empty-state">
-          <strong>No organization memberships found</strong>
-          <p>Accepted organization invitations will appear here.</p>
+        <div className="ed-empty-state">
+          <span className="ed-empty-icon">
+            <Building2 size={27} />
+          </span>
+          <h3>No organization memberships yet</h3>
+          <p>
+            When you accept an organization invitation, your membership
+            will appear here.
+          </p>
         </div>
       ) : (
-        <div className="employee-organization-list">
+        <div className="ed-organization-list">
           {organizations.map((organization, index) => {
             const id =
               organization?._id ||
@@ -1046,49 +1171,81 @@ export default function EmployeeDashboard() {
               organization?.tenantId ||
               index;
 
-            const company =
-              organization?.organizationName ||
-              organization?.companyName ||
-              organization?.tenant?.name ||
-              organization?.tenantName ||
-              organization?.name ||
-              "Organization";
+            const company = getOrganizationName(organization);
+            const role = getOrganizationRole(organization);
 
-            const role =
-              organization?.roleName ||
-              organization?.role_name ||
-              organization?.role ||
-              "Member";
+            const tenantId =
+              organization?.tenantId ||
+              organization?.tenant_id ||
+              organization?.tenant?._id ||
+              organization?.tenant?.id;
+
+            const currentTenant = String(
+              user?.tenant_id ||
+              user?.tenantId ||
+              user?.tenant?._id ||
+              ""
+            );
 
             const isActive =
-              organization?.isActive ||
-              organization?.active ||
-              organization?.tenantId === user?.tenant_id ||
-              organization?.tenant_id === user?.tenant_id;
+              organization?.isActive === true ||
+              organization?.active === true ||
+              (tenantId && String(tenantId) === currentTenant);
+
+            const status = String(
+              organization?.status || "ACTIVE"
+            ).toUpperCase();
 
             return (
-              <article className="employee-organization-card" key={id}>
-                <div className="employee-organization-icon">
+              <article className="ed-organization-card" key={id}>
+                <div className="ed-org-logo">
                   {getInitials(company)}
                 </div>
 
-                <div className="employee-organization-info">
-                  <strong>{company}</strong>
-                  <span>Role: {role}</span>
-                  {organization?.status && (
-                    <small>Status: {organization.status}</small>
-                  )}
+                <div className="ed-org-details">
+                  <h3>{company}</h3>
+                  <div className="ed-org-meta">
+                    <span>
+                      <BriefcaseBusiness size={14} />
+                      {role}
+                    </span>
+                    {organization?.joinedAt ||
+                    organization?.createdAt ? (
+                      <span>
+                        <CalendarDays size={14} />
+                        Joined{" "}
+                        {formatDate(
+                          organization?.joinedAt ||
+                          organization?.createdAt
+                        )}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
 
-                <div className="employee-organization-actions">
-                  {isActive ? (
-                    <span className="employee-active-label">Current</span>
-                  ) : (
+                <div className="ed-org-actions">
+                  <span
+                    className={`ed-org-status ${
+                      isActive ? "current" : status.toLowerCase()
+                    }`}
+                  >
+                    <span />
+                    {isActive ? "Current workspace" : status}
+                  </span>
+
+                  {!isActive && (
                     <button
                       type="button"
-                      onClick={() => handleOrganizationSwitch(organization)}
+                      className="ed-button ed-button-secondary ed-button-small"
+                      disabled={Boolean(switchingOrganization)}
+                      onClick={() =>
+                        handleOrganizationSwitch(organization)
+                      }
                     >
-                      Switch organization
+                      {switchingOrganization === String(tenantId)
+                        ? "Switching..."
+                        : "Switch workspace"}
+                      <ChevronRight size={15} />
                     </button>
                   )}
                 </div>
@@ -1100,70 +1257,155 @@ export default function EmployeeDashboard() {
     </section>
   );
 
+  // --------------------------------------------------
+  // INVITATIONS
+  // --------------------------------------------------
+
   const renderInvitations = () => (
-    <section className="employee-panel">
-      <div className="employee-section-heading">
+    <section className="ed-panel">
+      <div className="ed-panel-heading">
         <div>
+          <span className="ed-section-kicker">JOIN YOUR TEAM</span>
           <h2>Organization invitations</h2>
-          <p>Review invitations sent to your email address.</p>
+          <p>
+            Review invitations sent to your account and respond to them.
+          </p>
         </div>
-        <span className="employee-count">
+
+        <span className="ed-count-pill ed-count-pending">
+          <Mail size={15} />
           {pendingInvitations.length} pending
         </span>
       </div>
 
+      <div className="ed-invitation-info">
+        <span className="ed-invitation-info-icon">
+          <ShieldCheck size={21} />
+        </span>
+        <div>
+          <strong>Invitations are linked to your account</strong>
+          <p>
+            Check the organization and assigned position before accepting.
+            Only accept invitations you recognize.
+          </p>
+        </div>
+      </div>
+
       {invitations.length === 0 ? (
-        <div className="employee-empty-state">
-          <strong>No invitations</strong>
-          <p>New organization invitations will appear here.</p>
+        <div className="ed-empty-state">
+          <span className="ed-empty-icon">
+            <Mail size={27} />
+          </span>
+          <h3>No invitations found</h3>
+          <p>
+            Invitations sent to your registered email address will appear
+            here.
+          </p>
+          <button
+            type="button"
+            className="ed-button ed-button-secondary"
+            onClick={() => loadDashboard(true)}
+            disabled={refreshing}
+          >
+            <RefreshCw size={15} />
+            Refresh invitations
+          </button>
         </div>
       ) : (
-        <div className="employee-invitation-list">
+        <div className="ed-invitation-list">
           {invitations.map((invitation, index) => {
-            const id = invitation?._id || invitation?.id || index;
-            const status = String(invitation?.status || "pending").toLowerCase();
+            const id = getInvitationId(invitation) || index;
+            const status = getInvitationStatus(invitation);
             const isPending = status === "pending";
             const busy = processingInvitation === id;
 
+            const company =
+              invitation?.companyName ||
+              invitation?.organizationName ||
+              invitation?.tenant?.name ||
+              invitation?.name ||
+              "Organization invitation";
+
+            const role =
+              invitation?.roleName ||
+              invitation?.role_name ||
+              "Member";
+
             return (
-              <article className="employee-invitation-card" key={id}>
-                <div className="employee-organization-icon">
-                  {getInitials(invitation?.companyName || invitation?.name)}
+              <article className="ed-invitation-card" key={id}>
+                <div className="ed-org-logo ed-invitation-logo">
+                  {getInitials(company)}
                 </div>
 
-                <div className="employee-invitation-info">
-                  <strong>
-                    {invitation?.companyName ||
-                      invitation?.organizationName ||
-                      invitation?.name ||
-                      "Organization invitation"}
-                  </strong>
-                  <span>Invited as: {invitation?.roleName || "Member"}</span>
-                  <small>
-                    Sent: {formatDate(invitation?.sentAt || invitation?.createdAt)}
-                    {" · "}
-                    Expires: {formatDate(invitation?.expiresAt)}
-                  </small>
-                  <span className={`employee-invitation-status ${status}`}>
-                    {status}
-                  </span>
+                <div className="ed-invitation-content">
+                  <div className="ed-invitation-title-row">
+                    <h3>{company}</h3>
+                    <span className={`ed-invitation-status ${status}`}>
+                      <span />
+                      {status}
+                    </span>
+                  </div>
+
+                  <div className="ed-invitation-meta">
+                    <span>
+                      <BriefcaseBusiness size={14} />
+                      Assigned position: <strong>{role}</strong>
+                    </span>
+                    <span>
+                      <CalendarDays size={14} />
+                      Sent:{" "}
+                      {formatDate(
+                        invitation?.sentAt ||
+                        invitation?.sent_at ||
+                        invitation?.createdAt ||
+                        invitation?.created_at
+                      )}
+                    </span>
+                    <span>
+                      <Clock3 size={14} />
+                      Expires: {formatDate(invitation?.expiresAt)}
+                    </span>
+                  </div>
+
+                  {invitation?.email && (
+                    <div className="ed-invitation-email">
+                      Invitation for {invitation.email}
+                    </div>
+                  )}
                 </div>
 
                 {isPending && (
-                  <div className="employee-invitation-actions">
+                  <div className="ed-invitation-actions">
                     <button
                       type="button"
-                      disabled={busy}
-                      onClick={() => handleInvitation(invitation, "accept")}
+                      className="ed-button ed-button-primary"
+                      disabled={Boolean(processingInvitation)}
+                      onClick={() =>
+                        handleInvitation(invitation, "accept")
+                      }
                     >
-                      {busy ? "Please wait..." : "Accept"}
+                      {busy ? (
+                        <>
+                          <span className="ed-button-spinner" />
+                          Processing
+                        </>
+                      ) : (
+                        <>
+                          <Check size={16} />
+                          Accept
+                        </>
+                      )}
                     </button>
+
                     <button
                       type="button"
-                      className="secondary"
-                      disabled={busy}
-                      onClick={() => handleInvitation(invitation, "reject")}
+                      className="ed-button ed-button-danger"
+                      disabled={Boolean(processingInvitation)}
+                      onClick={() =>
+                        handleInvitation(invitation, "reject")
+                      }
                     >
+                      <X size={16} />
                       Reject
                     </button>
                   </div>
@@ -1176,25 +1418,35 @@ export default function EmployeeDashboard() {
     </section>
   );
 
+  // --------------------------------------------------
+  // NOTIFICATIONS
+  // --------------------------------------------------
+
   const renderNotifications = () => (
-    <section className="employee-panel">
-      <div className="employee-section-heading">
+    <section className="ed-panel">
+      <div className="ed-panel-heading">
         <div>
+          <span className="ed-section-kicker">UPDATES</span>
           <h2>Notifications</h2>
-          <p>Organization invitations, role updates and account activity.</p>
+          <p>Stay up to date with your workspace activity.</p>
         </div>
-        <span className="employee-count">
+
+        <span className="ed-count-pill">
+          <Bell size={15} />
           {unreadNotifications} unread
         </span>
       </div>
 
       {notifications.length === 0 ? (
-        <div className="employee-empty-state">
-          <strong>No notifications</strong>
-          <p>You're all caught up.</p>
+        <div className="ed-empty-state">
+          <span className="ed-empty-icon">
+            <Bell size={27} />
+          </span>
+          <h3>You're all caught up</h3>
+          <p>New organization and account updates will appear here.</p>
         </div>
       ) : (
-        <div className="employee-notification-list">
+        <div className="ed-notification-list">
           {notifications.map((notification, index) => {
             const id = notification?._id || notification?.id || index;
             const isRead = Boolean(
@@ -1203,11 +1455,16 @@ export default function EmployeeDashboard() {
 
             return (
               <article
-                className={`employee-notification-card ${isRead ? "read" : "unread"}`}
+                className={`ed-notification-card ${
+                  isRead ? "read" : "unread"
+                }`}
                 key={id}
               >
-                <div className="employee-notification-icon">●</div>
-                <div className="employee-notification-info">
+                <span className="ed-notification-symbol">
+                  <Bell size={18} />
+                </span>
+
+                <div className="ed-notification-content">
                   <strong>
                     {notification?.title || "Workspace notification"}
                   </strong>
@@ -1218,14 +1475,16 @@ export default function EmployeeDashboard() {
                   </p>
                   <small>
                     {formatDate(
-                      notification?.createdAt || notification?.created_at
+                      notification?.createdAt ||
+                      notification?.created_at
                     )}
                   </small>
                 </div>
+
                 {!isRead && (
                   <button
                     type="button"
-                    className="employee-mark-read"
+                    className="ed-mark-read"
                     onClick={() => markNotificationRead(notification)}
                   >
                     Mark as read
@@ -1239,137 +1498,356 @@ export default function EmployeeDashboard() {
     </section>
   );
 
-  return (
-    <div className="employee-dashboard">
-      <aside className="employee-sidebar">
-        <div className="employee-brand">
-          <div className="employee-brand-icon">T</div>
+  // --------------------------------------------------
+  // ACCOUNT
+  // --------------------------------------------------
+
+  const renderAccount = () => (
+    <div className="ed-account-grid">
+      <section className="ed-panel ed-account-panel">
+        <div className="ed-panel-heading">
           <div>
-            <h2>TenantOS</h2>
-            <span>Employee Portal</span>
+            <span className="ed-section-kicker">PERSONAL DETAILS</span>
+            <h2>My account</h2>
+            <p>Update your profile information.</p>
           </div>
+          <span className="ed-account-heading-icon">
+            <UserRound size={20} />
+          </span>
         </div>
 
-        <div className="employee-sidebar-label">WORKSPACE</div>
+        <form className="ed-form" onSubmit={handleProfileSave}>
+          <div className="ed-form-grid">
+            <label className="ed-field">
+              <span>First name</span>
+              <input
+                name="first_name"
+                value={profileForm.first_name}
+                onChange={handleProfileChange}
+                placeholder="First name"
+                required
+              />
+            </label>
 
-        <nav className="employee-navigation">
+            <label className="ed-field">
+              <span>Last name</span>
+              <input
+                name="last_name"
+                value={profileForm.last_name}
+                onChange={handleProfileChange}
+                placeholder="Last name"
+              />
+            </label>
+
+            <label className="ed-field ed-field-full">
+              <span>Username</span>
+              <input
+                name="username"
+                value={profileForm.username}
+                onChange={handleProfileChange}
+                minLength={2}
+                maxLength={50}
+                placeholder="Username"
+                required
+              />
+            </label>
+
+            <label className="ed-field ed-field-full">
+              <span>Email address</span>
+              <input value={employeeEmail} disabled />
+              <small>
+                Your email address cannot be changed from this form.
+              </small>
+            </label>
+          </div>
+
+          <div className="ed-form-footer">
+            <button
+              type="submit"
+              className="ed-button ed-button-primary"
+              disabled={savingProfile}
+            >
+              <Save size={16} />
+              {savingProfile ? "Saving..." : "Save changes"}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="ed-panel ed-account-panel">
+        <div className="ed-panel-heading">
+          <div>
+            <span className="ed-section-kicker">ACCOUNT SECURITY</span>
+            <h2>Change password</h2>
+            <p>Keep your account secure with a strong password.</p>
+          </div>
+          <span className="ed-account-heading-icon">
+            <LockKeyhole size={20} />
+          </span>
+        </div>
+
+        <form className="ed-form" onSubmit={handlePasswordSubmit}>
+          <label className="ed-field">
+            <span>Current password</span>
+            <div className="ed-password-field">
+              <input
+                type={showCurrentPassword ? "text" : "password"}
+                name="currentPassword"
+                value={passwordForm.currentPassword}
+                onChange={handlePasswordChange}
+                autoComplete="current-password"
+                placeholder="Enter current password"
+                required
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  setShowCurrentPassword((value) => !value)
+                }
+                aria-label={
+                  showCurrentPassword
+                    ? "Hide current password"
+                    : "Show current password"
+                }
+              >
+                {showCurrentPassword ? (
+                  <EyeOff size={17} />
+                ) : (
+                  <Eye size={17} />
+                )}
+              </button>
+            </div>
+          </label>
+
+          <label className="ed-field">
+            <span>New password</span>
+            <div className="ed-password-field">
+              <input
+                type={showNewPassword ? "text" : "password"}
+                name="newPassword"
+                value={passwordForm.newPassword}
+                onChange={handlePasswordChange}
+                minLength={8}
+                autoComplete="new-password"
+                placeholder="Create a new password"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPassword((value) => !value)}
+                aria-label={
+                  showNewPassword
+                    ? "Hide new password"
+                    : "Show new password"
+                }
+              >
+                {showNewPassword ? (
+                  <EyeOff size={17} />
+                ) : (
+                  <Eye size={17} />
+                )}
+              </button>
+            </div>
+            <small>Use at least 8 characters.</small>
+          </label>
+
+          <label className="ed-field">
+            <span>Confirm new password</span>
+            <input
+              type="password"
+              name="confirmPassword"
+              value={passwordForm.confirmPassword}
+              onChange={handlePasswordChange}
+              minLength={8}
+              autoComplete="new-password"
+              placeholder="Confirm your new password"
+              required
+            />
+          </label>
+
+          <div className="ed-form-footer">
+            <button
+              type="submit"
+              className="ed-button ed-button-primary"
+              disabled={changingPassword}
+            >
+              <LockKeyhole size={16} />
+              {changingPassword ? "Updating..." : "Update password"}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="ed-security-note">
+        <ShieldCheck size={22} />
+        <div>
+          <strong>Your account is protected</strong>
+          <p>
+            Your profile and organization access are managed through
+            authenticated TenantOS services.
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+
+  // --------------------------------------------------
+  // MAIN LAYOUT
+  // --------------------------------------------------
+
+  return (
+    <div className="ed-app">
+      {mobileMenuOpen && (
+        <button
+          type="button"
+          className="ed-mobile-overlay"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-label="Close navigation"
+        />
+      )}
+
+      <aside className={`ed-sidebar ${mobileMenuOpen ? "open" : ""}`}>
+        <div className="ed-brand">
+          <div className="ed-brand-mark">T</div>
+          <div className="ed-brand-copy">
+            <strong>TenantOS</strong>
+            <span>EMPLOYEE PORTAL</span>
+          </div>
           <button
             type="button"
-            className={`employee-nav-item ${activeTab === "dashboard" ? "active" : ""}`}
-            onClick={() => showTab("dashboard")}
+            className="ed-mobile-close"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Close menu"
           >
-            <span className="employee-nav-icon">▦</span>
-            Dashboard
+            <X size={19} />
           </button>
+        </div>
 
-          <button
-            type="button"
-            className={`employee-nav-item ${activeTab === "organizations" ? "active" : ""}`}
-            onClick={() => showTab("organizations")}
-          >
-            <span className="employee-nav-icon">▣</span>
-            My organizations
-          </button>
+        <div className="ed-sidebar-section-label">WORKSPACE</div>
 
-          <button
-            type="button"
-            className={`employee-nav-item ${activeTab === "invitations" ? "active" : ""}`}
-            onClick={() => showTab("invitations")}
-          >
-            <span className="employee-nav-icon">✉</span>
-            Invitations
-            {pendingInvitations.length > 0 && (
-              <span className="employee-nav-badge">
-                {pendingInvitations.length}
-              </span>
-            )}
-          </button>
+        <nav className="ed-nav">
+          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+            const badge =
+              id === "invitations"
+                ? pendingInvitations.length
+                : id === "notifications"
+                  ? unreadNotifications
+                  : 0;
 
-          <button
-            type="button"
-            className={`employee-nav-item ${activeTab === "notifications" ? "active" : ""}`}
-            onClick={() => showTab("notifications")}
-          >
-            <span className="employee-nav-icon">♧</span>
-            Notifications
-            {unreadNotifications > 0 && (
-              <span className="employee-nav-badge">
-                {unreadNotifications}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            className={`employee-nav-item ${activeTab === "account" ? "active" : ""}`}
-            onClick={() => showTab("account")}
-          >
-            <span className="employee-nav-icon">◎</span>
-            My account
-          </button>
+            return (
+              <button
+                type="button"
+                key={id}
+                className={`ed-nav-item ${
+                  activeTab === id ? "active" : ""
+                }`}
+                onClick={() => showTab(id)}
+              >
+                <Icon size={19} strokeWidth={1.8} />
+                <span>{label}</span>
+                {badge > 0 && (
+                  <span className="ed-nav-badge">{badge}</span>
+                )}
+              </button>
+            );
+          })}
         </nav>
 
-        <div className="employee-sidebar-bottom">
-          <div className="employee-help-card">
-            <div className="employee-help-icon">?</div>
+        <div className="ed-sidebar-bottom">
+          <div className="ed-help-card">
+            <span className="ed-help-icon">
+              <CircleHelp size={19} />
+            </span>
             <div>
               <strong>Need assistance?</strong>
               <p>Contact your organization administrator.</p>
             </div>
           </div>
 
-          <button
-            type="button"
-            className="employee-logout-button"
-            onClick={handleLogout}
-          >
-            <span>↪</span>
-            Sign out
-          </button>
-        </div>
-      </aside>
-
-      <main className="employee-main">
-        <header className="employee-topbar">
-          <div className="employee-breadcrumb">
-            <span>Workspace</span>
-            <span className="employee-breadcrumb-divider">/</span>
-            <strong>
-              {activeTab === "dashboard"
-                ? "Dashboard"
-                : activeTab === "account"
-                  ? "My account"
-                  : activeTab === "organizations"
-                    ? "My organizations"
-                    : activeTab === "invitations"
-                      ? "Invitations"
-                      : "Notifications"}
-            </strong>
-          </div>
-
-          <div className="employee-topbar-profile">
-            <div className="employee-profile-text">
+          <div className="ed-sidebar-user">
+            <div className="ed-avatar">{initials}</div>
+            <div className="ed-sidebar-user-copy">
               <strong>{employeeName}</strong>
               <span>{employeeRole}</span>
             </div>
-            <div className="employee-avatar">{initials}</div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="ed-logout-icon"
+              title="Sign out"
+              aria-label="Sign out"
+            >
+              <LogOut size={18} />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <main className="ed-main">
+        <header className="ed-topbar">
+          <div className="ed-topbar-left">
+            <button
+              type="button"
+              className="ed-mobile-menu"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu size={21} />
+            </button>
+
+            <div className="ed-breadcrumb">
+              <span>Workspace</span>
+              <ChevronRight size={14} />
+              <strong>{activeLabel}</strong>
+            </div>
+          </div>
+
+          <div className="ed-topbar-right">
+            <button
+              type="button"
+              className="ed-topbar-icon"
+              onClick={() => showTab("notifications")}
+              aria-label="View notifications"
+            >
+              <Bell size={19} />
+              {unreadNotifications > 0 && (
+                <span className="ed-topbar-dot" />
+              )}
+            </button>
+
+            <div className="ed-topbar-divider" />
+
+            <button
+              type="button"
+              className="ed-topbar-account"
+              onClick={() => showTab("account")}
+            >
+              <div className="ed-topbar-user-copy">
+                <strong>{employeeName}</strong>
+                <span>{employeeRole}</span>
+              </div>
+              <div className="ed-avatar">{initials}</div>
+            </button>
           </div>
         </header>
 
-        <section className="employee-content">
+        <div className="ed-content">
           {renderMessages()}
 
           {activeTab === "dashboard" && renderDashboard()}
-          {activeTab === "account" && renderAccount()}
           {activeTab === "organizations" && renderOrganizations()}
           {activeTab === "invitations" && renderInvitations()}
           {activeTab === "notifications" && renderNotifications()}
+          {activeTab === "account" && renderAccount()}
 
-          <footer className="employee-footer">
-            <span>TenantOS Workspace</span>
-            <span>Employee Portal</span>
+          <footer className="ed-footer">
+            <span>© {new Date().getFullYear()} TenantOS</span>
+            <span>
+              <ShieldCheck size={14} />
+              Secure employee workspace
+            </span>
           </footer>
-        </section>
+        </div>
       </main>
     </div>
   );
