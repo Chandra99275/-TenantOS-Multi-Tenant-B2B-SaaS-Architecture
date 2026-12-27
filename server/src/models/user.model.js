@@ -35,7 +35,7 @@ const userSchema = new mongoose.Schema(
       maxlength: 50,
     },
 
-    // Email must be unique within the database
+    // Email must be globally unique
     email: {
       type: String,
       required: true,
@@ -53,7 +53,7 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
 
-    // User role
+    // System-level application role
     role: {
       type: String,
       enum: [
@@ -62,8 +62,24 @@ const userSchema = new mongoose.Schema(
         "manager",
         "requester",
       ],
-      default: "organization_admin",
+      default: "employee",
       required: true,
+      index: true,
+    },
+
+    // Organization-specific assigned role
+    // Examples: Finance, HR Manager, Developer, Procurement
+    roleId: {
+      type: String,
+      default: null,
+      trim: true,
+    },
+
+    roleName: {
+      type: String,
+      default: "Employee",
+      trim: true,
+      maxlength: 100,
     },
 
     // Account status
@@ -75,6 +91,14 @@ const userSchema = new mongoose.Schema(
         "SUSPENDED",
       ],
       default: "ACTIVE",
+      index: true,
+    },
+
+    // Optional invitation reference for tracking
+    invitationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "OrganizationInvitation",
+      default: null,
       index: true,
     },
   },
@@ -107,6 +131,17 @@ userSchema.index(
   },
   {
     name: "tenant_user_status_index",
+  }
+);
+
+// Find users by their assigned organization position.
+userSchema.index(
+  {
+    tenant_id: 1,
+    roleId: 1,
+  },
+  {
+    name: "tenant_user_role_index",
   }
 );
 

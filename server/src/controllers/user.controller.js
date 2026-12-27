@@ -15,13 +15,37 @@ const formatUser = (user) => {
 
   return {
     id: String(data._id || data.id),
+
     tenant_id: data.tenant_id,
+
+    username: data.username,
+
     first_name: data.first_name,
+
     last_name: data.last_name,
+
     email: data.email,
+
+    // System-level role
+    role: data.role || "employee",
+
+    // Organization assigned position
+    roleId: data.roleId || null,
+
+    roleName: data.roleName || "Employee",
+
+    // Invitation tracking
+    invitationId: data.invitationId
+      ? String(data.invitationId)
+      : null,
+
     status: data.status,
+
     created_at: data.created_at,
-    ...(data.updated_at ? { updated_at: data.updated_at } : {}),
+
+    ...(data.updated_at
+      ? { updated_at: data.updated_at }
+      : {}),
   };
 };
 
@@ -29,7 +53,12 @@ const formatUser = (user) => {
 // HELPER: GET CURRENT TENANT ID
 // ============================================
 const getTenantId = (req) =>
-  req.tenant?.id || req.user?.tenantId || req.user?.tenant_id;
+  req.tenant?.id ||
+  req.tenant?.tenantId ||
+  req.user?.tenantId ||
+  req.user?.tenant_id ||
+  req.tenantId ||
+  null;
 
 // ============================================
 // GET ALL USERS IN CURRENT TENANT
@@ -45,7 +74,11 @@ export const getUsers = async (req, res, next) => {
       });
     }
 
-    const page = Math.max(1, Number(req.query.page) || 1);
+    const page = Math.max(
+      1,
+      Number(req.query.page) || 1
+    );
+
     const limit = Math.min(
       100,
       Math.max(1, Number(req.query.limit) || 10)
@@ -53,23 +86,26 @@ export const getUsers = async (req, res, next) => {
 
     const offset = (page - 1) * limit;
 
+    const filter = {
+      tenant_id: String(tenantId),
+    };
+
     const [users, total] = await Promise.all([
-      User.find({ tenant_id: String(tenantId) })
+      User.find(filter)
         .select("-password_hash")
         .sort({ created_at: -1 })
         .skip(offset)
         .limit(limit)
         .lean(),
 
-      User.countDocuments({
-        tenant_id: String(tenantId),
-      }),
+      User.countDocuments(filter),
     ]);
 
     return res.status(200).json({
       success: true,
       data: {
         users: users.map(formatUser),
+
         pagination: {
           total,
           page,
@@ -136,7 +172,15 @@ export const createUser = async (req, res, next) => {
   try {
     const tenantId = getTenantId(req);
 
-    const { firstName, lastName, email, password } = req.body;
+    const {
+      firstName,
+      lastName,
+      email,
+      password,
+      username,
+      roleId,
+      roleName,
+    } = req.body;
 
     if (!tenantId) {
       return res.status(400).json({
@@ -180,23 +224,24 @@ export const createUser = async (req, res, next) => {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    if (!normalizedEmail) {
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Email is required.",
+        message: "Please provide a valid email address.",
       });
     }
 
-    // Check whether the email already exists in this tenant.
+    // Email is globally unique.
     const existingUser = await User.findOne({
       email: normalizedEmail,
-      tenant_id: String(tenantId),
     }).lean();
 
     if (existingUser) {
       return res.status(409).json({
         success: false,
-        message: "User already exists.",
+        message: "An account with this email already exists.",
       });
     }
 
@@ -205,12 +250,35 @@ export const createUser = async (req, res, next) => {
       SALT_ROUNDS
     );
 
+    const normalizedUsername =
+      typeof username === "string" && username.trim()
+        ? username.trim()
+        : normalizedEmail.split("@")[0];
+
     const user = await User.create({
       tenant_id: String(tenantId),
+
+      username: normalizedUsername,
+
       first_name: firstName.trim(),
+
       last_name: lastName.trim(),
+
       email: normalizedEmail,
+
       password_hash: passwordHash,
+
+      // System role
+      role: "employee",
+
+      // Organization position
+      roleId: roleId ? String(roleId) : null,
+
+      roleName:
+        typeof roleName === "string" && roleName.trim()
+          ? roleName.trim()
+          : "Employee",
+
       status: "ACTIVE",
     });
 
@@ -222,11 +290,10 @@ export const createUser = async (req, res, next) => {
       },
     });
   } catch (error) {
-    // Handle duplicate email in case two requests arrive together.
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: "User already exists.",
+        message: "Email or username already exists.",
       });
     }
 
@@ -241,7 +308,13 @@ export const updateUser = async (req, res, next) => {
   try {
     const tenantId = getTenantId(req);
 
-    const { firstName, lastName, status } = req.body;
+    const {
+      firstName,
+      lastName,
+      status,
+      roleId,
+      roleName,
+    } = req.body;
 
     if (!tenantId) {
       return res.status(400).json({
@@ -275,7 +348,10 @@ export const updateUser = async (req, res, next) => {
 
     if (
       firstName !== undefined &&
-      (typeof firstName !== "string" || !firstName.trim())
+      (
+        typeof firstName !== "string" ||
+        !firstName.trim()
+      )
     ) {
       return res.status(400).json({
         success: false,
@@ -285,11 +361,24 @@ export const updateUser = async (req, res, next) => {
 
     if (
       lastName !== undefined &&
-      (typeof lastName !== "string" || !lastName.trim())
+      typeof lastName !== "string"
     ) {
       return res.status(400).json({
         success: false,
-        message: "Last name cannot be empty.",
+        message: "Invalid last name.",
+      });
+    }
+
+    if (
+      roleName !== undefined &&
+      (
+        typeof roleName !== "string" ||
+        !roleName.trim()
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid position name.",
       });
     }
 
@@ -305,6 +394,14 @@ export const updateUser = async (req, res, next) => {
 
     if (status !== undefined) {
       updates.status = status;
+    }
+
+    if (roleId !== undefined) {
+      updates.roleId = roleId ? String(roleId) : null;
+    }
+
+    if (roleName !== undefined) {
+      updates.roleName = roleName.trim();
     }
 
     const user = await User.findOneAndUpdate(
