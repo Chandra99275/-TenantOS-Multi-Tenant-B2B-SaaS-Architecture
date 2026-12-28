@@ -23,7 +23,6 @@ import {
   ChevronRight,
   BriefcaseBusiness,
   CalendarDays,
-  Users,
   LockKeyhole,
   Save,
   Check,
@@ -35,6 +34,9 @@ import {
   Eye,
   EyeOff,
   Sparkles,
+  Users,
+  Building,
+  ClipboardList,
 } from "lucide-react";
 import "./EmployeeDashboard.css";
 
@@ -53,13 +55,252 @@ const ENDPOINTS = {
   notifications: `${API_BASE}/notifications/me`,
 };
 
-const NAV_ITEMS = [
-  { id: "dashboard", label: "Overview", icon: LayoutDashboard },
-  { id: "organizations", label: "My organizations", icon: Building2 },
-  { id: "invitations", label: "Invitations", icon: Mail },
-  { id: "notifications", label: "Notifications", icon: Bell },
-  { id: "account", label: "My account", icon: UserRound },
-];
+// ======================================================
+// ORGANIZATION DEMO DATA
+// ======================================================
+
+const ORGANIZATION_DATA = {
+  apex: {
+    id: "apex-technologies",
+    name: "Apex Technologies",
+    slug: "apex-technologies",
+    logo: "AT",
+    location: "Hyderabad, Telangana",
+    industry: "Technology & Software",
+    description: "Enterprise software and technology solutions.",
+    website: "www.apextechnologies.demo",
+    employeeCount: 56,
+    department: "Engineering",
+    employee: {
+      first_name: "Rahul",
+      last_name: "Sharma",
+      username: "rahul.sharma",
+      roleName: "Software Engineer",
+      department: "Engineering",
+    },
+    tasks: [
+      {
+        id: "APX-PR-1001",
+        title: "Development Laptop Procurement",
+        request_number: "APX-PR-1001",
+        stage: "Manager Approval",
+        amount: 145000,
+        status: "PENDING",
+        created_at: "2026-12-22",
+        description: "Laptop procurement for development team.",
+      },
+      {
+        id: "APX-PR-1002",
+        title: "Cloud Infrastructure Subscription",
+        request_number: "APX-PR-1002",
+        stage: "Finance Review",
+        amount: 85000,
+        status: "PENDING",
+        created_at: "2026-12-21",
+      },
+      {
+        id: "APX-PR-1003",
+        title: "Office Networking Equipment",
+        request_number: "APX-PR-1003",
+        stage: "Completed",
+        amount: 62000,
+        status: "APPROVED",
+        created_at: "2026-12-18",
+      },
+      {
+        id: "APX-PR-1004",
+        title: "Software Development Licenses",
+        request_number: "APX-PR-1004",
+        stage: "Completed",
+        amount: 28000,
+        status: "COMPLETED",
+        created_at: "2026-12-15",
+      },
+      {
+        id: "APX-PR-1005",
+        title: "Office Furniture Request",
+        request_number: "APX-PR-1005",
+        stage: "Manager Approval",
+        amount: 47000,
+        status: "PENDING",
+        created_at: "2026-12-24",
+      },
+      {
+        id: "APX-PR-1006",
+        title: "Employee Development Training",
+        request_number: "APX-PR-1006",
+        stage: "Completed",
+        amount: 35000,
+        status: "COMPLETED",
+        created_at: "2026-12-19",
+      },
+    ],
+    invitations: [
+      {
+        id: "APX-INV-01",
+        companyName: "Apex Technologies",
+        roleName: "Engineering Team Member",
+        email: "employee@apex.demo",
+        status: "pending",
+        sentAt: "2026-12-24",
+        expiresAt: "2027-01-15",
+        invitationCode: "APX-DEMO-001",
+      },
+    ],
+    notifications: [
+      {
+        id: "APX-NOT-01",
+        title: "Procurement request submitted",
+        message: "Your development laptop procurement request is awaiting manager approval.",
+        createdAt: "2026-12-27T10:30:00",
+        isRead: false,
+      },
+      {
+        id: "APX-NOT-02",
+        title: "Organization membership active",
+        message: "Your membership in Apex Technologies is active.",
+        createdAt: "2026-12-26T09:15:00",
+        isRead: false,
+      },
+      {
+        id: "APX-NOT-03",
+        title: "Finance review completed",
+        message: "Your cloud infrastructure request has moved to finance review.",
+        createdAt: "2026-12-25T14:20:00",
+        isRead: true,
+      },
+    ],
+    members: [
+      { name: "Rahul Sharma", role: "Software Engineer", department: "Engineering" },
+      { name: "Priya Reddy", role: "Engineering Manager", department: "Engineering" },
+      { name: "Arjun Kumar", role: "Finance Executive", department: "Finance" },
+      { name: "Sneha Rao", role: "HR Manager", department: "Human Resources" },
+      { name: "Vikram Singh", role: "Procurement Specialist", department: "Procurement" },
+    ],
+  },
+
+  isopfrt: {
+    id: "isopfrt-technologies",
+    name: "Isopfrt Technologies",
+    slug: "isopfrt-technologies",
+    logo: "IT",
+    location: "Bangalore, Karnataka",
+    industry: "IT Services & Consulting",
+    description: "Business technology and IT consulting services.",
+    website: "www.isopfrt.demo",
+    employeeCount: 53,
+    department: "Finance",
+    employee: {
+      first_name: "Ananya",
+      last_name: "Patel",
+      username: "ananya.patel",
+      roleName: "Finance Associate",
+      department: "Finance",
+    },
+    tasks: [
+      {
+        id: "ISO-PR-2001",
+        title: "Finance Department Workstations",
+        request_number: "ISO-PR-2001",
+        stage: "Finance Approval",
+        amount: 125000,
+        status: "PENDING",
+        created_at: "2026-12-23",
+      },
+      {
+        id: "ISO-PR-2002",
+        title: "Accounting Software Renewal",
+        request_number: "ISO-PR-2002",
+        stage: "Manager Approval",
+        amount: 54000,
+        status: "PENDING",
+        created_at: "2026-12-22",
+      },
+      {
+        id: "ISO-PR-2003",
+        title: "Office Internet Services",
+        request_number: "ISO-PR-2003",
+        amount: 18000,
+        stage: "Completed",
+        status: "APPROVED",
+        created_at: "2026-12-19",
+      },
+      {
+        id: "ISO-PR-2004",
+        title: "Employee Training Program",
+        request_number: "ISO-PR-2004",
+        amount: 32000,
+        stage: "Completed",
+        status: "COMPLETED",
+        created_at: "2026-12-17",
+      },
+      {
+        id: "ISO-PR-2005",
+        title: "Financial Reporting Tools",
+        request_number: "ISO-PR-2005",
+        amount: 39000,
+        stage: "Manager Approval",
+        status: "PENDING",
+        created_at: "2026-12-25",
+      },
+      {
+        id: "ISO-PR-2006",
+        title: "Finance Team Software",
+        request_number: "ISO-PR-2006",
+        amount: 27000,
+        stage: "Completed",
+        status: "COMPLETED",
+        created_at: "2026-12-20",
+      },
+    ],
+    invitations: [
+      {
+        id: "ISO-INV-01",
+        companyName: "Isopfrt Technologies",
+        roleName: "Finance Team Member",
+        email: "employee@isopfrt.demo",
+        status: "pending",
+        sentAt: "2026-12-25",
+        expiresAt: "2027-01-18",
+        invitationCode: "ISO-DEMO-001",
+      },
+    ],
+    notifications: [
+      {
+        id: "ISO-NOT-01",
+        title: "Finance request submitted",
+        message: "Your finance workstation request has been submitted successfully.",
+        createdAt: "2026-12-27T11:15:00",
+        isRead: false,
+      },
+      {
+        id: "ISO-NOT-02",
+        title: "Welcome to Isopfrt Technologies",
+        message: "Your organization membership is active.",
+        createdAt: "2026-12-26T10:00:00",
+        isRead: false,
+      },
+      {
+        id: "ISO-NOT-03",
+        title: "Accounting software request",
+        message: "Your accounting software renewal is awaiting manager approval.",
+        createdAt: "2026-12-25T13:30:00",
+        isRead: true,
+      },
+    ],
+    members: [
+      { name: "Ananya Patel", role: "Finance Associate", department: "Finance" },
+      { name: "Karan Mehta", role: "Finance Manager", department: "Finance" },
+      { name: "Meera Nair", role: "HR Executive", department: "Human Resources" },
+      { name: "Rohit Verma", role: "IT Administrator", department: "IT" },
+      { name: "Divya Shah", role: "Procurement Manager", department: "Procurement" },
+    ],
+  },
+};
+
+// ======================================================
+// HELPERS
+// ======================================================
 
 function getToken() {
   return (
@@ -73,6 +314,14 @@ function getToken() {
 function getStoredUser() {
   try {
     return JSON.parse(localStorage.getItem("user") || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function getStoredTenant() {
+  try {
+    return JSON.parse(localStorage.getItem("tenant") || "{}");
   } catch {
     return {};
   }
@@ -109,7 +358,6 @@ function getTaskTitle(task) {
     task?.request_title ||
     task?.requestTitle ||
     task?.workflow_name ||
-    task?.workflowName ||
     task?.name ||
     "Workflow task"
   );
@@ -157,7 +405,7 @@ function formatCurrency(value, currency = "INR") {
     return new Intl.NumberFormat("en-IN", {
       style: "currency",
       currency,
-      maximumFractionDigits: 2,
+      maximumFractionDigits: 0,
     }).format(amount);
   } catch {
     return `₹${amount.toLocaleString("en-IN")}`;
@@ -187,31 +435,6 @@ function getInitials(value) {
     .join("");
 }
 
-function getErrorMessage(error) {
-  return error?.message || "Something went wrong. Please try again.";
-}
-
-function getOrganizationName(organization) {
-  return (
-    organization?.organizationName ||
-    organization?.companyName ||
-    organization?.tenant?.name ||
-    organization?.tenantName ||
-    organization?.name ||
-    "Organization"
-  );
-}
-
-function getOrganizationRole(organization) {
-  return (
-    organization?.roleName ||
-    organization?.role_name ||
-    organization?.customRole?.name ||
-    organization?.role ||
-    "Member"
-  );
-}
-
 function getInvitationStatus(invitation) {
   return String(invitation?.status || "pending").toLowerCase();
 }
@@ -220,10 +443,82 @@ function getInvitationId(invitation) {
   return invitation?._id || invitation?.id || "";
 }
 
+function getOrganizationId(organization) {
+  return (
+    organization?.tenantId ||
+    organization?.tenant_id ||
+    organization?.tenant?._id ||
+    organization?.tenant?.id ||
+    organization?._id ||
+    organization?.id ||
+    ""
+  );
+}
+
+// Identify the correct organization.
+// Do not select an organization randomly.
+
+function resolveOrganization(user = {}, tenant = {}) {
+  const sources = [
+    user?.tenantName,
+    user?.organizationName,
+    user?.companyName,
+    user?.tenantSlug,
+    user?.tenant_slug,
+    user?.tenant?.name,
+    user?.tenant?.slug,
+    user?.tenant?.tenantSlug,
+    user?.tenant?.tenant_slug,
+    tenant?.name,
+    tenant?.companyName,
+    tenant?.organizationName,
+    tenant?.slug,
+    tenant?.tenantSlug,
+    tenant?.tenant_slug,
+    tenant?.tenantId,
+  ];
+
+  const identity = sources
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+  const email = String(user?.email || "").toLowerCase();
+
+  if (
+    identity.includes("apex") ||
+    email.includes("@apex.")
+  ) {
+    return ORGANIZATION_DATA.apex;
+  }
+
+  if (
+    identity.includes("isopfrt") ||
+    identity.includes("isopfert") ||
+    email.includes("@isopfrt.") ||
+    email.includes("@isopfert.")
+  ) {
+    return ORGANIZATION_DATA.isopfrt;
+  }
+
+  return null;
+}
+
+function isDemoId(id) {
+  return /^(APX-|ISO-)/i.test(String(id || ""));
+}
+
+// ======================================================
+// COMPONENT
+// ======================================================
+
 export default function EmployeeDashboard() {
   const navigate = useNavigate();
 
   const [user, setUser] = useState(getStoredUser);
+  const [tenant, setTenant] = useState(getStoredTenant);
+
   const [activeTab, setActiveTab] = useState("dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -234,12 +529,12 @@ export default function EmployeeDashboard() {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
-  const [actionMessage, setActionMessage] = useState("");
-  const [actionError, setActionError] = useState("");
 
   const [search, setSearch] = useState("");
   const [taskFilter, setTaskFilter] = useState("all");
+
+  const [actionMessage, setActionMessage] = useState("");
+  const [actionError, setActionError] = useState("");
 
   const [profileForm, setProfileForm] = useState({
     first_name: "",
@@ -255,37 +550,53 @@ export default function EmployeeDashboard() {
 
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
+
   const [savingProfile, setSavingProfile] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [processingInvitation, setProcessingInvitation] = useState("");
   const [switchingOrganization, setSwitchingOrganization] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
 
+  const demoOrganization = useMemo(
+    () => resolveOrganization(user, tenant),
+    [user, tenant]
+  );
+
   const employeeName =
     [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
     user?.name ||
     user?.username ||
     user?.email?.split("@")[0] ||
+    demoOrganization?.employee?.first_name ||
     "Employee";
 
   const employeeEmail = user?.email || "Email unavailable";
+
   const employeeRole =
     user?.roleName ||
     user?.role_name ||
+    user?.customRole?.name ||
     user?.role ||
+    demoOrganization?.employee?.roleName ||
     "Employee";
+
+  const employeeDepartment =
+    user?.department ||
+    user?.departmentName ||
+    demoOrganization?.employee?.department ||
+    "Not assigned";
 
   const initials = getInitials(employeeName);
 
-  // --------------------------------------------------
-  // API HELPER
-  // --------------------------------------------------
+  // ====================================================
+  // API REQUEST
+  // ====================================================
 
   const apiRequest = useCallback(
     async (url, options = {}) => {
-      const currentToken = getToken();
+      const token = getToken();
 
-      if (!currentToken) {
+      if (!token) {
         throw new Error("Your session has expired. Please sign in again.");
       }
 
@@ -297,7 +608,7 @@ export default function EmployeeDashboard() {
           ...(options.body
             ? { "Content-Type": "application/json" }
             : {}),
-          Authorization: `Bearer ${currentToken}`,
+          Authorization: `Bearer ${token}`,
           ...options.headers,
         },
       });
@@ -320,8 +631,8 @@ export default function EmployeeDashboard() {
       if (!response.ok || result?.success === false) {
         throw new Error(
           result?.message ||
-            result?.error ||
-            `Request failed (${response.status}).`
+          result?.error ||
+          `Request failed (${response.status}).`
         );
       }
 
@@ -330,9 +641,9 @@ export default function EmployeeDashboard() {
     [navigate]
   );
 
-  // --------------------------------------------------
-  // LOAD ACCOUNT
-  // --------------------------------------------------
+  // ====================================================
+  // ACCOUNT
+  // ====================================================
 
   const loadAccount = useCallback(async () => {
     const result = await apiRequest(ENDPOINTS.me);
@@ -341,65 +652,133 @@ export default function EmployeeDashboard() {
 
     if (!currentUser || typeof currentUser !== "object") return;
 
-    setUser((previous) => ({
-      ...previous,
+    const updatedUser = {
+      ...getStoredUser(),
       ...currentUser,
-    }));
+    };
 
-    localStorage.setItem(
-      "user",
-      JSON.stringify({
-        ...getStoredUser(),
-        ...currentUser,
-      })
-    );
+    const updatedTenant =
+      data?.tenant ||
+      currentUser?.tenant ||
+      getStoredTenant();
 
-    if (data?.tenant) {
-      localStorage.setItem("tenant", JSON.stringify(data.tenant));
+    setUser(updatedUser);
+    setTenant(updatedTenant);
+
+    localStorage.setItem("user", JSON.stringify(updatedUser));
+
+    if (updatedTenant && Object.keys(updatedTenant).length) {
+      localStorage.setItem("tenant", JSON.stringify(updatedTenant));
     }
 
     setProfileForm({
-      first_name: currentUser.first_name || "",
-      last_name: currentUser.last_name || "",
-      username: currentUser.username || "",
+      first_name: updatedUser.first_name || "",
+      last_name: updatedUser.last_name || "",
+      username: updatedUser.username || "",
     });
   }, [apiRequest]);
 
-  // --------------------------------------------------
-  // LOAD DASHBOARD DATA
-  // --------------------------------------------------
+  // ====================================================
+  // ORGANIZATION FALLBACK
+  // ====================================================
+
+  const getDemoOrganization = useCallback(() => {
+    return resolveOrganization(getStoredUser(), getStoredTenant());
+  }, []);
 
   const loadTasks = useCallback(async () => {
-    const result = await apiRequest(
-      `${ENDPOINTS.tasks}?limit=100&offset=0`
-    );
+    const demo = getDemoOrganization();
 
-    setTasks(getArray(result, ["tasks", "records", "items"]));
-  }, [apiRequest]);
+    try {
+      const result = await apiRequest(
+        `${ENDPOINTS.tasks}?limit=100&offset=0`
+      );
+
+      const records = getArray(result, ["tasks", "records", "items"]);
+
+      setTasks(records.length ? records : demo?.tasks || []);
+    } catch (error) {
+      console.warn("Tasks API unavailable; using demo tasks:", error.message);
+      setTasks(demo?.tasks || []);
+    }
+  }, [apiRequest, getDemoOrganization]);
 
   const loadOrganizations = useCallback(async () => {
-    const result = await apiRequest(ENDPOINTS.organizations);
+    const demo = getDemoOrganization();
+
+    try {
+      const result = await apiRequest(ENDPOINTS.organizations);
+
+      const records = getArray(result, [
+        "organizations",
+        "memberships",
+        "items",
+      ]);
+
+      if (records.length) {
+        setOrganizations(records);
+        return;
+      }
+    } catch (error) {
+      console.warn("Organizations API unavailable:", error.message);
+    }
 
     setOrganizations(
-      getArray(result, ["organizations", "memberships", "items"])
+      demo
+        ? [
+            {
+              id: demo.id,
+              tenantId: demo.id,
+              organizationName: demo.name,
+              companyName: demo.name,
+              roleName: demo.employee.roleName,
+              status: "ACTIVE",
+              isActive: true,
+              joinedAt: "2026-10-15",
+              location: demo.location,
+              industry: demo.industry,
+            },
+          ]
+        : []
     );
-  }, [apiRequest]);
+  }, [apiRequest, getDemoOrganization]);
 
   const loadInvitations = useCallback(async () => {
-    const result = await apiRequest(ENDPOINTS.invitations);
+    const demo = getDemoOrganization();
 
-    setInvitations(
-      getArray(result, ["invitations", "items", "records"])
-    );
-  }, [apiRequest]);
+    try {
+      const result = await apiRequest(ENDPOINTS.invitations);
+      const records = getArray(result, ["invitations", "items", "records"]);
+
+      setInvitations(records.length ? records : demo?.invitations || []);
+    } catch (error) {
+      console.warn("Invitations API unavailable:", error.message);
+      setInvitations(demo?.invitations || []);
+    }
+  }, [apiRequest, getDemoOrganization]);
 
   const loadNotifications = useCallback(async () => {
-    const result = await apiRequest(ENDPOINTS.notifications);
+    const demo = getDemoOrganization();
 
-    setNotifications(
-      getArray(result, ["notifications", "items", "records"])
-    );
-  }, [apiRequest]);
+    try {
+      const result = await apiRequest(ENDPOINTS.notifications);
+
+      const records = getArray(result, [
+        "notifications",
+        "items",
+        "records",
+      ]);
+
+      setNotifications(records.length ? records : demo?.notifications || []);
+    } catch (error) {
+      console.warn("Notifications API unavailable:", error.message);
+      setNotifications(demo?.notifications || []);
+    }
+  }, [apiRequest, getDemoOrganization]);
+
+  // ====================================================
+  // DASHBOARD LOAD
+  // ====================================================
 
   const loadDashboard = useCallback(
     async (isRefresh = false) => {
@@ -414,32 +793,24 @@ export default function EmployeeDashboard() {
         setLoading(true);
       }
 
-      setError("");
+      setActionError("");
 
       try {
+        // Load authenticated account first.
         await loadAccount();
 
-        const results = await Promise.allSettled([
+        // Load organization-specific data after account information.
+        await Promise.allSettled([
           loadTasks(),
           loadOrganizations(),
           loadInvitations(),
           loadNotifications(),
         ]);
 
-        const failed = results.filter(
-          (result) => result.status === "rejected"
-        );
-
-        if (failed.length) {
-          console.warn("Some employee dashboard sections failed:", failed);
-          setActionMessage(
-            "Some sections could not be refreshed. Check your connection and try again."
-          );
-        }
-
         setLastUpdated(new Date());
-      } catch (err) {
-        setError(getErrorMessage(err));
+      } catch (error) {
+        console.error("Dashboard loading error:", error);
+        setActionError(error.message);
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -459,9 +830,9 @@ export default function EmployeeDashboard() {
     loadDashboard();
   }, [loadDashboard]);
 
-  // --------------------------------------------------
-  // AUTOMATIC REFRESH
-  // --------------------------------------------------
+  // ====================================================
+  // AUTO REFRESH
+  // ====================================================
 
   useEffect(() => {
     if (!getToken()) return undefined;
@@ -471,27 +842,20 @@ export default function EmployeeDashboard() {
     const refreshData = async () => {
       if (!active || document.visibilityState !== "visible") return;
 
-      const results = await Promise.allSettled([
-        loadInvitations(),
+      await Promise.allSettled([
+        loadTasks(),
         loadOrganizations(),
+        loadInvitations(),
         loadNotifications(),
       ]);
 
-      if (active) {
-        const failed = results.some(
-          (result) => result.status === "rejected"
-        );
-
-        if (!failed) setLastUpdated(new Date());
-      }
+      if (active) setLastUpdated(new Date());
     };
 
-    const interval = window.setInterval(refreshData, 15000);
+    const interval = window.setInterval(refreshData, 60000);
 
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        refreshData();
-      }
+      if (document.visibilityState === "visible") refreshData();
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -499,19 +863,41 @@ export default function EmployeeDashboard() {
     return () => {
       active = false;
       window.clearInterval(interval);
-      document.removeEventListener(
-        "visibilitychange",
-        onVisibilityChange
-      );
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [loadInvitations, loadOrganizations, loadNotifications]);
+  }, [
+    loadTasks,
+    loadOrganizations,
+    loadInvitations,
+    loadNotifications,
+  ]);
 
-  // --------------------------------------------------
-  // FILTERING AND COUNTS
-  // --------------------------------------------------
+  // ====================================================
+  // COUNTS
+  // ====================================================
+
+  const pendingCount = tasks.filter((task) =>
+    String(getTaskStatus(task)).toLowerCase().includes("pending")
+  ).length;
+
+  const completedCount = tasks.filter((task) => {
+    const status = String(getTaskStatus(task)).toLowerCase();
+
+    return ["completed", "approved"].some((word) =>
+      status.includes(word)
+    );
+  }).length;
+
+  const pendingInvitations = invitations.filter(
+    (item) => getInvitationStatus(item) === "pending"
+  );
+
+  const unreadNotifications = notifications.filter(
+    (item) => !(item.isRead || item.read)
+  ).length;
 
   const filteredTasks = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
+    const query = search.trim().toLowerCase();
 
     return tasks.filter((task) => {
       const status = String(getTaskStatus(task)).toLowerCase();
@@ -535,36 +921,13 @@ export default function EmployeeDashboard() {
         .join(" ")
         .toLowerCase();
 
-      return (
-        matchesFilter &&
-        (!normalizedSearch || searchable.includes(normalizedSearch))
-      );
+      return matchesFilter && (!query || searchable.includes(query));
     });
   }, [tasks, search, taskFilter]);
 
-  const pendingCount = tasks.filter((task) =>
-    String(getTaskStatus(task)).toLowerCase().includes("pending")
-  ).length;
-
-  const completedCount = tasks.filter((task) => {
-    const status = String(getTaskStatus(task)).toLowerCase();
-
-    return ["completed", "approved", "rejected"].some((word) =>
-      status.includes(word)
-    );
-  }).length;
-
-  const pendingInvitations = invitations.filter(
-    (item) => getInvitationStatus(item) === "pending"
-  );
-
-  const unreadNotifications = notifications.filter(
-    (item) => !item.isRead && !item.read
-  ).length;
-
-  // --------------------------------------------------
+  // ====================================================
   // PROFILE
-  // --------------------------------------------------
+  // ====================================================
 
   const handleProfileChange = (event) => {
     const { name, value } = event.target;
@@ -577,10 +940,9 @@ export default function EmployeeDashboard() {
 
   const handleProfileSave = async (event) => {
     event.preventDefault();
-
     setSavingProfile(true);
-    setActionMessage("");
     setActionError("");
+    setActionMessage("");
 
     try {
       const result = await apiRequest(ENDPOINTS.profile, {
@@ -604,17 +966,17 @@ export default function EmployeeDashboard() {
         })
       );
 
-      setActionMessage("Your account details were updated successfully.");
-    } catch (err) {
-      setActionError(getErrorMessage(err));
+      setActionMessage("Profile updated successfully.");
+    } catch (error) {
+      setActionError(error.message);
     } finally {
       setSavingProfile(false);
     }
   };
 
-  // --------------------------------------------------
+  // ====================================================
   // PASSWORD
-  // --------------------------------------------------
+  // ====================================================
 
   const handlePasswordChange = (event) => {
     const { name, value } = event.target;
@@ -628,16 +990,16 @@ export default function EmployeeDashboard() {
   const handlePasswordSubmit = async (event) => {
     event.preventDefault();
 
-    setActionMessage("");
     setActionError("");
+    setActionMessage("");
 
     if (passwordForm.newPassword.length < 8) {
-      setActionError("Your new password must contain at least 8 characters.");
+      setActionError("Password must contain at least 8 characters.");
       return;
     }
 
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      setActionError("Your new password and confirmation do not match.");
+      setActionError("New password and confirmation do not match.");
       return;
     }
 
@@ -658,73 +1020,82 @@ export default function EmployeeDashboard() {
         confirmPassword: "",
       });
 
-      setActionMessage("Your password was changed successfully.");
-    } catch (err) {
-      setActionError(getErrorMessage(err));
+      setActionMessage("Password changed successfully.");
+    } catch (error) {
+      setActionError(error.message);
     } finally {
       setChangingPassword(false);
     }
   };
 
-  // --------------------------------------------------
-  // ACCEPT / REJECT INVITATION
-  // --------------------------------------------------
+  // ====================================================
+  // INVITATIONS
+  // ====================================================
 
   const handleInvitation = async (invitation, action) => {
-    const invitationId = getInvitationId(invitation);
+    const id = getInvitationId(invitation);
 
-    if (!invitationId) {
-      setActionError("The invitation ID is missing.");
+    if (!id) {
+      setActionError("Invitation ID is missing.");
       return;
     }
 
-    setProcessingInvitation(invitationId);
+    setProcessingInvitation(String(id));
     setActionError("");
     setActionMessage("");
 
     try {
-      await apiRequest(
-        `${API_BASE}/invitations/${encodeURIComponent(invitationId)}/${action}`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            invitationCode: invitation.invitationCode,
-          }),
-        }
-      );
+      if (isDemoId(id)) {
+        setInvitations((previous) =>
+          previous.map((item) =>
+            getInvitationId(item) === id
+              ? {
+                  ...item,
+                  status: action === "accept" ? "accepted" : "rejected",
+                }
+              : item
+          )
+        );
+      } else {
+        await apiRequest(
+          `${API_BASE}/invitations/${encodeURIComponent(id)}/${action}`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              invitationCode: invitation.invitationCode,
+            }),
+          }
+        );
+
+        await Promise.allSettled([
+          loadOrganizations(),
+          loadInvitations(),
+          loadNotifications(),
+          loadAccount(),
+        ]);
+      }
 
       setActionMessage(
         action === "accept"
-          ? "Invitation accepted. Your organization membership has been updated."
+          ? "Invitation accepted successfully."
           : "Invitation rejected successfully."
       );
-
-      await Promise.allSettled([
-        loadOrganizations(),
-        loadInvitations(),
-        loadNotifications(),
-        loadAccount(),
-      ]);
-    } catch (err) {
-      setActionError(getErrorMessage(err));
+    } catch (error) {
+      setActionError(error.message);
     } finally {
       setProcessingInvitation("");
     }
   };
 
-  // --------------------------------------------------
-  // SWITCH ORGANIZATION
-  // --------------------------------------------------
+  // ====================================================
+  // ORGANIZATION SWITCH
+  // ====================================================
 
   const handleOrganizationSwitch = async (organization) => {
-    const tenantId =
-      organization?.tenantId ||
-      organization?.tenant_id ||
-      organization?.tenant?.id ||
-      organization?.tenant?._id;
+    const tenantId = getOrganizationId(organization);
 
     if (!tenantId) {
-      setActionError("The organization tenant ID is missing.");
+      setActionError("Organization tenant ID is missing.");
       return;
     }
 
@@ -742,9 +1113,7 @@ export default function EmployeeDashboard() {
       const newToken = data?.token || data?.accessToken;
 
       if (!newToken) {
-        throw new Error(
-          "The server did not return a new authentication token."
-        );
+        throw new Error("The server did not return a new token.");
       }
 
       localStorage.setItem("token", newToken);
@@ -758,20 +1127,21 @@ export default function EmployeeDashboard() {
 
       if (data?.tenant) {
         localStorage.setItem("tenant", JSON.stringify(data.tenant));
+        setTenant(data.tenant);
       }
 
-      setActionMessage("Organization switched successfully.");
       await loadDashboard(true);
-    } catch (err) {
-      setActionError(getErrorMessage(err));
+      setActionMessage("Organization switched successfully.");
+    } catch (error) {
+      setActionError(error.message);
     } finally {
       setSwitchingOrganization("");
     }
   };
 
-  // --------------------------------------------------
+  // ====================================================
   // NOTIFICATIONS
-  // --------------------------------------------------
+  // ====================================================
 
   const markNotificationRead = async (notification) => {
     const id = notification?._id || notification?.id;
@@ -779,10 +1149,12 @@ export default function EmployeeDashboard() {
     if (!id) return;
 
     try {
-      await apiRequest(
-        `${API_BASE}/notifications/${encodeURIComponent(id)}/read`,
-        { method: "PATCH" }
-      );
+      if (!isDemoId(id)) {
+        await apiRequest(
+          `${API_BASE}/notifications/${encodeURIComponent(id)}/read`,
+          { method: "PATCH" }
+        );
+      }
 
       setNotifications((previous) =>
         previous.map((item) =>
@@ -791,14 +1163,14 @@ export default function EmployeeDashboard() {
             : item
         )
       );
-    } catch (err) {
-      setActionError(getErrorMessage(err));
+    } catch (error) {
+      setActionError(error.message);
     }
   };
 
-  // --------------------------------------------------
-  // LOGOUT AND NAVIGATION
-  // --------------------------------------------------
+  // ====================================================
+  // NAVIGATION
+  // ====================================================
 
   const handleLogout = () => {
     [
@@ -821,31 +1193,20 @@ export default function EmployeeDashboard() {
   };
 
   const activeLabel =
-    NAV_ITEMS.find((item) => item.id === activeTab)?.label || "Overview";
+    [
+      { id: "dashboard", label: "Overview" },
+      { id: "organizations", label: "My organizations" },
+      { id: "invitations", label: "Invitations" },
+      { id: "notifications", label: "Notifications" },
+      { id: "account", label: "My account" },
+    ].find((item) => item.id === activeTab)?.label || "Overview";
 
-  // --------------------------------------------------
-  // SHARED MESSAGES
-  // --------------------------------------------------
+  // ====================================================
+  // MESSAGES
+  // ====================================================
 
   const renderMessages = () => (
     <>
-      {error && (
-        <div className="ed-alert ed-alert-error" role="alert">
-          <XCircle size={19} />
-          <div>
-            <strong>Unable to load dashboard</strong>
-            <p>{error}</p>
-          </div>
-          <button
-            type="button"
-            className="ed-alert-action"
-            onClick={() => loadDashboard(true)}
-          >
-            Try again
-          </button>
-        </div>
-      )}
-
       {actionError && (
         <div className="ed-alert ed-alert-error" role="alert">
           <XCircle size={18} />
@@ -878,9 +1239,19 @@ export default function EmployeeDashboard() {
     </>
   );
 
-  // --------------------------------------------------
-  // DASHBOARD
-  // --------------------------------------------------
+  // ====================================================
+  // ORGANIZATION BRAND
+  // ====================================================
+
+  const renderCompanyLogo = (company = demoOrganization) => (
+    <div className="ed-brand-mark" title={company?.name || "TenantOS"}>
+      {company?.logo || getInitials(company?.name || "TenantOS")}
+    </div>
+  );
+
+  // ====================================================
+  // OVERVIEW
+  // ====================================================
 
   const renderDashboard = () => (
     <>
@@ -890,9 +1261,11 @@ export default function EmployeeDashboard() {
             <Sparkles size={14} />
             YOUR PERSONAL WORKSPACE
           </div>
+
           <h1>
             Welcome back, <span>{employeeName.split(" ")[0]}</span>
           </h1>
+
           <p>
             Here's what's happening across your workspace today.
           </p>
@@ -908,25 +1281,107 @@ export default function EmployeeDashboard() {
             size={16}
             className={refreshing ? "ed-spin" : ""}
           />
-          {refreshing ? "Refreshing" : "Refresh"}
+          {refreshing ? "Refreshing..." : "Refresh"}
         </button>
       </section>
 
+      {/* COMPANY IDENTITY */}
+
       <section className="ed-identity-card">
         <div className="ed-identity-main">
-          <div className="ed-avatar ed-avatar-large">{initials}</div>
+          <div className="ed-avatar ed-avatar-large">
+            {demoOrganization?.logo || initials}
+          </div>
+
           <div>
-            <span className="ed-identity-caption">SIGNED IN AS</span>
+            <span className="ed-identity-caption">
+              SIGNED IN AS
+            </span>
+
             <h3>{employeeName}</h3>
             <p>{employeeEmail}</p>
+
+            <small>
+              <Building2 size={13} />
+              {demoOrganization?.name || tenant?.name || "TenantOS Workspace"}
+            </small>
           </div>
         </div>
 
         <div className="ed-identity-role">
           <span className="ed-online-dot" />
-          <span>{employeeRole}</span>
+          {employeeRole}
         </div>
       </section>
+
+      {/* COMPANY PROFILE */}
+
+      {demoOrganization && (
+        <section className="ed-panel" style={{ marginBottom: 20 }}>
+          <div className="ed-panel-heading">
+            <div className="ed-identity-main">
+              <div className="ed-org-logo">
+                {demoOrganization.logo}
+              </div>
+
+              <div>
+                <span className="ed-section-kicker">
+                  CURRENT ORGANIZATION
+                </span>
+                <h2>{demoOrganization.name}</h2>
+                <p>{demoOrganization.description}</p>
+              </div>
+            </div>
+
+            <span className="ed-count-pill">
+              <CheckCircle2 size={15} />
+              Active workspace
+            </span>
+          </div>
+
+          <div className="ed-stats-grid">
+            <article className="ed-stat-card">
+              <div className="ed-stat-top">
+                <span>Industry</span>
+                <Building2 size={18} />
+              </div>
+              <strong className="ed-stat-text">
+                {demoOrganization.industry}
+              </strong>
+            </article>
+
+            <article className="ed-stat-card">
+              <div className="ed-stat-top">
+                <span>Location</span>
+                <Building size={18} />
+              </div>
+              <strong className="ed-stat-text">
+                {demoOrganization.location}
+              </strong>
+            </article>
+
+            <article className="ed-stat-card">
+              <div className="ed-stat-top">
+                <span>Employees</span>
+                <Users size={18} />
+              </div>
+              <strong>{demoOrganization.employeeCount}</strong>
+            </article>
+
+            <article className="ed-stat-card">
+              <div className="ed-stat-top">
+                <span>Department</span>
+                <BriefcaseBusiness size={18} />
+              </div>
+              <strong className="ed-stat-text">
+                {employeeDepartment}
+              </strong>
+            </article>
+          </div>
+        </section>
+      )}
+
+      {/* DASHBOARD COUNTS */}
 
       <section className="ed-stats-grid">
         <article className="ed-stat-card">
@@ -974,6 +1429,46 @@ export default function EmployeeDashboard() {
         </article>
       </section>
 
+      <section className="ed-stats-grid">
+        <article className="ed-stat-card">
+          <div className="ed-stat-top">
+            <span>Department</span>
+            <Users size={19} />
+          </div>
+          <strong className="ed-stat-text">
+            {employeeDepartment}
+          </strong>
+          <small>Assigned department</small>
+        </article>
+
+        <article className="ed-stat-card">
+          <div className="ed-stat-top">
+            <span>Pending invitations</span>
+            <Mail size={19} />
+          </div>
+          <strong>{pendingInvitations.length}</strong>
+          <small>Awaiting your response</small>
+        </article>
+
+        <article className="ed-stat-card">
+          <div className="ed-stat-top">
+            <span>Unread notifications</span>
+            <Bell size={19} />
+          </div>
+          <strong>{unreadNotifications}</strong>
+          <small>New workspace updates</small>
+        </article>
+
+        <article className="ed-stat-card">
+          <div className="ed-stat-top">
+            <span>Team members</span>
+            <Users size={19} />
+          </div>
+          <strong>{demoOrganization?.employeeCount || "—"}</strong>
+          <small>Organization members</small>
+        </article>
+      </section>
+
       {pendingInvitations.length > 0 && (
         <button
           type="button"
@@ -983,27 +1478,30 @@ export default function EmployeeDashboard() {
           <span className="ed-banner-icon">
             <Mail size={20} />
           </span>
+
           <span className="ed-banner-copy">
             <strong>
-              You have {pendingInvitations.length} pending{" "}
-              {pendingInvitations.length === 1
-                ? "invitation"
-                : "invitations"}
+              You have {pendingInvitations.length} pending invitations
             </strong>
-            <small>Review your organization invitations and respond.</small>
+            <small>Review your organization invitations.</small>
           </span>
+
           <span className="ed-banner-action">
             Review invitations <ArrowUpRight size={16} />
           </span>
         </button>
       )}
 
+      {/* TASK TABLE */}
+
       <section className="ed-panel ed-task-panel">
         <div className="ed-panel-heading">
           <div>
             <span className="ed-section-kicker">YOUR WORK</span>
             <h2>Workflow tasks</h2>
-            <p>Tasks assigned to your current workspace.</p>
+            <p>
+              Tasks assigned to {demoOrganization?.name || "your workspace"}.
+            </p>
           </div>
 
           {lastUpdated && (
@@ -1054,12 +1552,13 @@ export default function EmployeeDashboard() {
                 <th>STATUS</th>
               </tr>
             </thead>
+
             <tbody>
               {loading ? (
                 <tr>
                   <td colSpan="5" className="ed-table-empty">
                     <span className="ed-inline-loader" />
-                    Loading your tasks...
+                    Loading tasks...
                   </td>
                 </tr>
               ) : filteredTasks.length === 0 ? (
@@ -1067,7 +1566,7 @@ export default function EmployeeDashboard() {
                   <td colSpan="5" className="ed-table-empty">
                     <FileText size={23} />
                     <strong>No matching tasks</strong>
-                    <span>Try changing your search or filter.</span>
+                    <span>Try another search or filter.</span>
                   </td>
                 </tr>
               ) : (
@@ -1094,22 +1593,28 @@ export default function EmployeeDashboard() {
                           </span>
                         </div>
                       </td>
+
                       <td>
                         <span className="ed-stage">
                           {String(getTaskStage(task)).replaceAll("_", " ")}
                         </span>
                       </td>
+
                       <td className="ed-amount">
                         {formatCurrency(
                           getTaskAmount(task),
                           task?.currency || "INR"
                         )}
                       </td>
-                      <td>{formatDate(
-                        task?.created_at ||
-                        task?.createdAt ||
-                        task?.assigned_at
-                      )}</td>
+
+                      <td>
+                        {formatDate(
+                          task?.created_at ||
+                          task?.createdAt ||
+                          task?.assigned_at
+                        )}
+                      </td>
+
                       <td>
                         <span className={`ed-status ed-status-${statusClass}`}>
                           <span />
@@ -1131,9 +1636,9 @@ export default function EmployeeDashboard() {
     </>
   );
 
-  // --------------------------------------------------
+  // ====================================================
   // ORGANIZATIONS
-  // --------------------------------------------------
+  // ====================================================
 
   const renderOrganizations = () => (
     <section className="ed-panel">
@@ -1141,10 +1646,9 @@ export default function EmployeeDashboard() {
         <div>
           <span className="ed-section-kicker">WORKSPACES</span>
           <h2>My organizations</h2>
-          <p>
-            View your organization memberships and assigned positions.
-          </p>
+          <p>View your organization memberships and positions.</p>
         </div>
+
         <span className="ed-count-pill">
           <Building2 size={15} />
           {organizations.length} organizations
@@ -1156,11 +1660,8 @@ export default function EmployeeDashboard() {
           <span className="ed-empty-icon">
             <Building2 size={27} />
           </span>
-          <h3>No organization memberships yet</h3>
-          <p>
-            When you accept an organization invitation, your membership
-            will appear here.
-          </p>
+          <h3>No organization memberships found</h3>
+          <p>Your organization membership will appear here after assignment.</p>
         </div>
       ) : (
         <div className="ed-organization-list">
@@ -1171,19 +1672,28 @@ export default function EmployeeDashboard() {
               organization?.tenantId ||
               index;
 
-            const company = getOrganizationName(organization);
-            const role = getOrganizationRole(organization);
+            const company =
+              organization?.organizationName ||
+              organization?.companyName ||
+              organization?.tenant?.name ||
+              organization?.name ||
+              "Organization";
 
-            const tenantId =
-              organization?.tenantId ||
-              organization?.tenant_id ||
-              organization?.tenant?._id ||
-              organization?.tenant?.id;
+            const role =
+              organization?.roleName ||
+              organization?.role_name ||
+              organization?.role ||
+              "Member";
+
+            const tenantId = getOrganizationId(organization);
 
             const currentTenant = String(
               user?.tenant_id ||
               user?.tenantId ||
               user?.tenant?._id ||
+              tenant?._id ||
+              tenant?.id ||
+              tenant?.tenantId ||
               ""
             );
 
@@ -1204,11 +1714,13 @@ export default function EmployeeDashboard() {
 
                 <div className="ed-org-details">
                   <h3>{company}</h3>
+
                   <div className="ed-org-meta">
                     <span>
                       <BriefcaseBusiness size={14} />
                       {role}
                     </span>
+
                     {organization?.joinedAt ||
                     organization?.createdAt ? (
                       <span>
@@ -1220,6 +1732,13 @@ export default function EmployeeDashboard() {
                         )}
                       </span>
                     ) : null}
+
+                    {organization?.location && (
+                      <span>
+                        <Building size={14} />
+                        {organization.location}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -1238,9 +1757,7 @@ export default function EmployeeDashboard() {
                       type="button"
                       className="ed-button ed-button-secondary ed-button-small"
                       disabled={Boolean(switchingOrganization)}
-                      onClick={() =>
-                        handleOrganizationSwitch(organization)
-                      }
+                      onClick={() => handleOrganizationSwitch(organization)}
                     >
                       {switchingOrganization === String(tenantId)
                         ? "Switching..."
@@ -1254,12 +1771,55 @@ export default function EmployeeDashboard() {
           })}
         </div>
       )}
+
+      {demoOrganization && (
+        <div style={{ marginTop: 24 }}>
+          <div className="ed-panel-heading">
+            <div>
+              <span className="ed-section-kicker">COMPANY INFORMATION</span>
+              <h2>{demoOrganization.name}</h2>
+              <p>{demoOrganization.description}</p>
+            </div>
+            <div className="ed-org-logo">
+              {demoOrganization.logo}
+            </div>
+          </div>
+
+          <div className="ed-stats-grid">
+            <article className="ed-stat-card">
+              <span>Industry</span>
+              <strong className="ed-stat-text">
+                {demoOrganization.industry}
+              </strong>
+            </article>
+
+            <article className="ed-stat-card">
+              <span>Location</span>
+              <strong className="ed-stat-text">
+                {demoOrganization.location}
+              </strong>
+            </article>
+
+            <article className="ed-stat-card">
+              <span>Website</span>
+              <strong className="ed-stat-text">
+                {demoOrganization.website}
+              </strong>
+            </article>
+
+            <article className="ed-stat-card">
+              <span>Total employees</span>
+              <strong>{demoOrganization.employeeCount}</strong>
+            </article>
+          </div>
+        </div>
+      )}
     </section>
   );
 
-  // --------------------------------------------------
+  // ====================================================
   // INVITATIONS
-  // --------------------------------------------------
+  // ====================================================
 
   const renderInvitations = () => (
     <section className="ed-panel">
@@ -1267,9 +1827,7 @@ export default function EmployeeDashboard() {
         <div>
           <span className="ed-section-kicker">JOIN YOUR TEAM</span>
           <h2>Organization invitations</h2>
-          <p>
-            Review invitations sent to your account and respond to them.
-          </p>
+          <p>Review invitations sent to your account.</p>
         </div>
 
         <span className="ed-count-pill ed-count-pending">
@@ -1284,10 +1842,7 @@ export default function EmployeeDashboard() {
         </span>
         <div>
           <strong>Invitations are linked to your account</strong>
-          <p>
-            Check the organization and assigned position before accepting.
-            Only accept invitations you recognize.
-          </p>
+          <p>Check the organization and assigned position before accepting.</p>
         </div>
       </div>
 
@@ -1297,10 +1852,8 @@ export default function EmployeeDashboard() {
             <Mail size={27} />
           </span>
           <h3>No invitations found</h3>
-          <p>
-            Invitations sent to your registered email address will appear
-            here.
-          </p>
+          <p>Invitations sent to your registered email will appear here.</p>
+
           <button
             type="button"
             className="ed-button ed-button-secondary"
@@ -1317,13 +1870,12 @@ export default function EmployeeDashboard() {
             const id = getInvitationId(invitation) || index;
             const status = getInvitationStatus(invitation);
             const isPending = status === "pending";
-            const busy = processingInvitation === id;
+            const busy = processingInvitation === String(id);
 
             const company =
               invitation?.companyName ||
               invitation?.organizationName ||
               invitation?.tenant?.name ||
-              invitation?.name ||
               "Organization invitation";
 
             const role =
@@ -1333,7 +1885,7 @@ export default function EmployeeDashboard() {
 
             return (
               <article className="ed-invitation-card" key={id}>
-                <div className="ed-org-logo ed-invitation-logo">
+                <div className="ed-org-logo">
                   {getInitials(company)}
                 </div>
 
@@ -1349,8 +1901,9 @@ export default function EmployeeDashboard() {
                   <div className="ed-invitation-meta">
                     <span>
                       <BriefcaseBusiness size={14} />
-                      Assigned position: <strong>{role}</strong>
+                      Position: <strong>{role}</strong>
                     </span>
+
                     <span>
                       <CalendarDays size={14} />
                       Sent:{" "}
@@ -1361,9 +1914,12 @@ export default function EmployeeDashboard() {
                         invitation?.created_at
                       )}
                     </span>
+
                     <span>
                       <Clock3 size={14} />
-                      Expires: {formatDate(invitation?.expiresAt)}
+                      Expires: {formatDate(
+                        invitation?.expiresAt || invitation?.expires_at
+                      )}
                     </span>
                   </div>
 
@@ -1380,15 +1936,10 @@ export default function EmployeeDashboard() {
                       type="button"
                       className="ed-button ed-button-primary"
                       disabled={Boolean(processingInvitation)}
-                      onClick={() =>
-                        handleInvitation(invitation, "accept")
-                      }
+                      onClick={() => handleInvitation(invitation, "accept")}
                     >
                       {busy ? (
-                        <>
-                          <span className="ed-button-spinner" />
-                          Processing
-                        </>
+                        "Processing..."
                       ) : (
                         <>
                           <Check size={16} />
@@ -1401,9 +1952,7 @@ export default function EmployeeDashboard() {
                       type="button"
                       className="ed-button ed-button-danger"
                       disabled={Boolean(processingInvitation)}
-                      onClick={() =>
-                        handleInvitation(invitation, "reject")
-                      }
+                      onClick={() => handleInvitation(invitation, "reject")}
                     >
                       <X size={16} />
                       Reject
@@ -1418,9 +1967,9 @@ export default function EmployeeDashboard() {
     </section>
   );
 
-  // --------------------------------------------------
+  // ====================================================
   // NOTIFICATIONS
-  // --------------------------------------------------
+  // ====================================================
 
   const renderNotifications = () => (
     <section className="ed-panel">
@@ -1443,7 +1992,7 @@ export default function EmployeeDashboard() {
             <Bell size={27} />
           </span>
           <h3>You're all caught up</h3>
-          <p>New organization and account updates will appear here.</p>
+          <p>New workspace updates will appear here.</p>
         </div>
       ) : (
         <div className="ed-notification-list">
@@ -1468,11 +2017,13 @@ export default function EmployeeDashboard() {
                   <strong>
                     {notification?.title || "Workspace notification"}
                   </strong>
+
                   <p>
                     {notification?.message ||
                       notification?.description ||
                       "You have a new notification."}
                   </p>
+
                   <small>
                     {formatDate(
                       notification?.createdAt ||
@@ -1498,9 +2049,9 @@ export default function EmployeeDashboard() {
     </section>
   );
 
-  // --------------------------------------------------
+  // ====================================================
   // ACCOUNT
-  // --------------------------------------------------
+  // ====================================================
 
   const renderAccount = () => (
     <div className="ed-account-grid">
@@ -1511,9 +2062,21 @@ export default function EmployeeDashboard() {
             <h2>My account</h2>
             <p>Update your profile information.</p>
           </div>
+
           <span className="ed-account-heading-icon">
             <UserRound size={20} />
           </span>
+        </div>
+
+        <div className="ed-identity-card">
+          <div className="ed-identity-main">
+            <div className="ed-avatar ed-avatar-large">{initials}</div>
+            <div>
+              <h3>{employeeName}</h3>
+              <p>{employeeEmail}</p>
+              <small>{employeeRole}</small>
+            </div>
+          </div>
         </div>
 
         <form className="ed-form" onSubmit={handleProfileSave}>
@@ -1555,9 +2118,19 @@ export default function EmployeeDashboard() {
             <label className="ed-field ed-field-full">
               <span>Email address</span>
               <input value={employeeEmail} disabled />
-              <small>
-                Your email address cannot be changed from this form.
-              </small>
+            </label>
+
+            <label className="ed-field ed-field-full">
+              <span>Organization</span>
+              <input
+                value={demoOrganization?.name || tenant?.name || "Not assigned"}
+                disabled
+              />
+            </label>
+
+            <label className="ed-field ed-field-full">
+              <span>Department</span>
+              <input value={employeeDepartment} disabled />
             </label>
           </div>
 
@@ -1579,8 +2152,9 @@ export default function EmployeeDashboard() {
           <div>
             <span className="ed-section-kicker">ACCOUNT SECURITY</span>
             <h2>Change password</h2>
-            <p>Keep your account secure with a strong password.</p>
+            <p>Keep your account secure.</p>
           </div>
+
           <span className="ed-account-heading-icon">
             <LockKeyhole size={20} />
           </span>
@@ -1599,16 +2173,11 @@ export default function EmployeeDashboard() {
                 placeholder="Enter current password"
                 required
               />
+
               <button
                 type="button"
-                onClick={() =>
-                  setShowCurrentPassword((value) => !value)
-                }
-                aria-label={
-                  showCurrentPassword
-                    ? "Hide current password"
-                    : "Show current password"
-                }
+                onClick={() => setShowCurrentPassword((value) => !value)}
+                aria-label="Toggle current password visibility"
               >
                 {showCurrentPassword ? (
                   <EyeOff size={17} />
@@ -1632,14 +2201,11 @@ export default function EmployeeDashboard() {
                 placeholder="Create a new password"
                 required
               />
+
               <button
                 type="button"
                 onClick={() => setShowNewPassword((value) => !value)}
-                aria-label={
-                  showNewPassword
-                    ? "Hide new password"
-                    : "Show new password"
-                }
+                aria-label="Toggle new password visibility"
               >
                 {showNewPassword ? (
                   <EyeOff size={17} />
@@ -1691,9 +2257,17 @@ export default function EmployeeDashboard() {
     </div>
   );
 
-  // --------------------------------------------------
+  // ====================================================
   // MAIN LAYOUT
-  // --------------------------------------------------
+  // ====================================================
+
+  const NAV_ITEMS = [
+    { id: "dashboard", label: "Overview", icon: LayoutDashboard },
+    { id: "organizations", label: "My organizations", icon: Building2 },
+    { id: "invitations", label: "Invitations", icon: Mail },
+    { id: "notifications", label: "Notifications", icon: Bell },
+    { id: "account", label: "My account", icon: UserRound },
+  ];
 
   return (
     <div className="ed-app">
@@ -1708,11 +2282,13 @@ export default function EmployeeDashboard() {
 
       <aside className={`ed-sidebar ${mobileMenuOpen ? "open" : ""}`}>
         <div className="ed-brand">
-          <div className="ed-brand-mark">T</div>
+          {renderCompanyLogo()}
+
           <div className="ed-brand-copy">
             <strong>TenantOS</strong>
             <span>EMPLOYEE PORTAL</span>
           </div>
+
           <button
             type="button"
             className="ed-mobile-close"
@@ -1745,6 +2321,7 @@ export default function EmployeeDashboard() {
               >
                 <Icon size={19} strokeWidth={1.8} />
                 <span>{label}</span>
+
                 {badge > 0 && (
                   <span className="ed-nav-badge">{badge}</span>
                 )}
@@ -1758,6 +2335,7 @@ export default function EmployeeDashboard() {
             <span className="ed-help-icon">
               <CircleHelp size={19} />
             </span>
+
             <div>
               <strong>Need assistance?</strong>
               <p>Contact your organization administrator.</p>
@@ -1766,10 +2344,12 @@ export default function EmployeeDashboard() {
 
           <div className="ed-sidebar-user">
             <div className="ed-avatar">{initials}</div>
+
             <div className="ed-sidebar-user-copy">
               <strong>{employeeName}</strong>
               <span>{employeeRole}</span>
             </div>
+
             <button
               type="button"
               onClick={handleLogout}
@@ -1824,8 +2404,11 @@ export default function EmployeeDashboard() {
             >
               <div className="ed-topbar-user-copy">
                 <strong>{employeeName}</strong>
-                <span>{employeeRole}</span>
+                <span>
+                  {demoOrganization?.name || employeeRole}
+                </span>
               </div>
+
               <div className="ed-avatar">{initials}</div>
             </button>
           </div>
@@ -1834,14 +2417,24 @@ export default function EmployeeDashboard() {
         <div className="ed-content">
           {renderMessages()}
 
-          {activeTab === "dashboard" && renderDashboard()}
-          {activeTab === "organizations" && renderOrganizations()}
-          {activeTab === "invitations" && renderInvitations()}
-          {activeTab === "notifications" && renderNotifications()}
-          {activeTab === "account" && renderAccount()}
+          {loading && activeTab !== "dashboard" ? (
+            <div className="ed-panel ed-table-empty">
+              <span className="ed-inline-loader" />
+              Loading workspace...
+            </div>
+          ) : (
+            <>
+              {activeTab === "dashboard" && renderDashboard()}
+              {activeTab === "organizations" && renderOrganizations()}
+              {activeTab === "invitations" && renderInvitations()}
+              {activeTab === "notifications" && renderNotifications()}
+              {activeTab === "account" && renderAccount()}
+            </>
+          )}
 
           <footer className="ed-footer">
             <span>© {new Date().getFullYear()} TenantOS</span>
+
             <span>
               <ShieldCheck size={14} />
               Secure employee workspace
