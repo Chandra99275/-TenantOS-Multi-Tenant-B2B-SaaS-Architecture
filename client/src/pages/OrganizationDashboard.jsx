@@ -5,8 +5,10 @@ import {
   Palette, CreditCard, Settings, Menu, X, Search, RefreshCw,
   Plus, Pencil, Trash2, Send, Clock, CheckCircle, AlertCircle,
   LogOut, Eye, EyeOff, ChevronRight, UserPlus, ArrowUpRight,
-  Globe, Phone, CalendarDays, LockKeyhole, Sparkles,
-  MoreHorizontal, CircleHelp, BriefcaseBusiness
+  Globe, Phone, CalendarDays, LockKeyhole, Sparkles, ShieldCheck, Wallet,
+  MoreHorizontal, CircleHelp, BriefcaseBusiness, MessageSquare, FileText,
+  Upload, ImagePlus, Moon, Sun, Monitor, Paperclip, Bot, SendHorizontal,
+  Download, XCircle, Check, SlidersHorizontal
 } from "lucide-react";
 import "./OrganizationDashboard.css";
 
@@ -57,6 +59,8 @@ const DEFAULT_NAV = [
   { id: "organization", label: "Organization", icon: Building2 },
   { id: "email", label: "Email Settings", icon: Send },
   { id: "activity", label: "Audit Logs", icon: Activity },
+  { id: "chat", label: "Workspace Chat", icon: MessageSquare },
+  { id: "instructions", label: "Instructions", icon: FileText },
   { id: "branding", label: "Branding", icon: Palette },
   { id: "billing", label: "Billing", icon: CreditCard },
   { id: "settings", label: "Settings", icon: Settings }
@@ -70,27 +74,137 @@ const PERMISSIONS = [
   "reports:read", "billing:read", "settings:manage"
 ];
 
+
+const DEMO_FIRST_NAMES = [
+  "Aarav","Aditi","Arjun","Ananya","Advik","Diya","Ishaan","Kavya","Reyansh","Meera",
+  "Vihaan","Saanvi","Krishna","Ira","Rohan","Nisha","Aditya","Pooja","Rahul","Sneha",
+  "Karthik","Priya","Varun","Keerthi","Siddharth","Maya","Nikhil","Divya"
+];
+const DEMO_LAST_NAMES = [
+  "Sharma","Reddy","Patel","Kumar","Rao","Mehta","Gupta","Nair","Iyer","Verma",
+  "Joshi","Kapoor","Das","Menon","Singh","Chowdhury","Kulkarni","Shetty"
+];
+const DEMO_DEPARTMENTS = ["Engineering","Product","Design","Finance","Human Resources","Sales","Marketing","Operations","Customer Support","IT & Security"];
+const DEMO_MEMBER_ROLES = ["Organization Admin","Workspace Owner","Engineering Manager","Finance Manager","HR Manager","Sales Manager","Project Manager","Finance Analyst","Accounts Executive","Payroll Specialist","HR Executive","Recruitment Specialist","Software Engineer","Frontend Developer","Backend Developer","QA Engineer","DevOps Engineer","Product Manager","Business Analyst","UI/UX Designer","Marketing Executive","Sales Executive","Customer Success","Support Specialist","Operations Executive","Data Analyst","IT Administrator","Security Analyst","Team Lead","Employee"];
+const DEMO_EMPLOYEES = Array.from({ length: 56 }, (_, index) => {
+  const first = DEMO_FIRST_NAMES[index % DEMO_FIRST_NAMES.length];
+  const last = DEMO_LAST_NAMES[(index * 7 + 3) % DEMO_LAST_NAMES.length];
+  const department = DEMO_DEPARTMENTS[index % DEMO_DEPARTMENTS.length];
+  const date = new Date();
+  date.setDate(date.getDate() - ((index * 3) % 340));
+  return {
+    id: `demo-employee-${index + 1}`,
+    first_name: first,
+    last_name: last,
+    username: `${first.toLowerCase()}.${last.toLowerCase()}`,
+    email: `${first.toLowerCase()}.${last.toLowerCase()}${index + 1}@demo.tenantos.local`,
+    roleName: DEMO_MEMBER_ROLES[index % DEMO_MEMBER_ROLES.length],
+    role_name: DEMO_MEMBER_ROLES[index % DEMO_MEMBER_ROLES.length],
+    department,
+    status: index % 11 === 0 ? "INACTIVE" : "ACTIVE",
+    created_at: date.toISOString(),
+    isDemo: true
+  };
+});
+const DEMO_AUDIT_LOGS = Array.from({ length: 58 }, (_, index) => {
+  const actions = [
+    "Signed in to the workspace","Updated team profile","Viewed organization settings",
+    "Reviewed access permissions","Downloaded a shared document","Changed notification preferences",
+    "Created a project workspace","Updated a task status","Viewed team directory","Uploaded a document"
+  ];
+  const actor = DEMO_EMPLOYEES[(index * 5 + 2) % DEMO_EMPLOYEES.length];
+  const date = new Date();
+  date.setHours(date.getHours() - index * 4);
+  return {
+    id: `demo-log-${index + 1}`,
+    actor: `${actor.first_name} ${actor.last_name}`,
+    action: actions[index % actions.length],
+    category: ["Authentication","Members","Settings","Documents"][index % 4],
+    createdAt: date.toISOString(),
+    status: index % 13 === 0 ? "Review" : "Success"
+  };
+});
+
+const DEMO_ROLE_NAMES = [
+  "Organization Admin", "Workspace Owner", "Operations Manager", "Engineering Manager",
+  "Finance Manager", "HR Manager", "Sales Manager", "Project Manager",
+  "Finance Analyst", "Accounts Executive", "Payroll Specialist", "HR Executive",
+  "Recruitment Specialist", "Talent Partner", "Software Engineer", "Frontend Developer",
+  "Backend Developer", "QA Engineer", "DevOps Engineer", "Product Manager",
+  "Business Analyst", "UI/UX Designer", "Marketing Executive", "Sales Executive",
+  "Customer Success", "Support Specialist", "Operations Executive", "Data Analyst"
+];
+const DEMO_ROLES = Array.from({ length: 56 }, (_, index) => ({
+  id: `demo-role-${index + 1}`,
+  name: DEMO_ROLE_NAMES[index % DEMO_ROLE_NAMES.length] + (index >= DEMO_ROLE_NAMES.length ? ` ${Math.floor(index / DEMO_ROLE_NAMES.length) + 1}` : ""),
+  description: `Demo access profile for ${DEMO_ROLE_NAMES[index % DEMO_ROLE_NAMES.length].toLowerCase()} responsibilities.`,
+  color: ["#356fe5", "#0f9f8f", "#8b5cf6", "#d97706", "#e05d75"][index % 5],
+  permissions: ["profile", "members:read", "roles:read", "reports:read", "settings:read"].slice(0, 3 + (index % 3)),
+  isSystem: index < 4,
+  isDemo: true
+}));
+const DEMO_INVITATIONS = Array.from({ length: 56 }, (_, index) => {
+  const person = DEMO_EMPLOYEES[(index * 7 + 11) % DEMO_EMPLOYEES.length];
+  const created = new Date();
+  created.setDate(created.getDate() - (index % 28));
+  return {
+    _id: `demo-invitation-${index + 1}`,
+    name: `${person.first_name} ${person.last_name}`,
+    email: `invite.${person.first_name.toLowerCase()}.${index + 1}@demo.tenantos.local`,
+    roleName: person.roleName,
+    status: index % 4 === 0 ? "accepted" : index % 9 === 0 ? "expired" : "pending",
+    createdAt: created.toISOString(),
+    isDemo: true
+  };
+});
+
+const DEMO_CHAT_MESSAGES = Array.from({ length: 56 }, (_, index) => {
+  const member = DEMO_EMPLOYEES[(index * 3 + 5) % DEMO_EMPLOYEES.length];
+  const hour = 9 + (index % 9);
+  return {
+    id: `demo-chat-${index + 1}`,
+    from: index % 4 === 0 ? "assistant" : "user",
+    sender: `${member.first_name} ${member.last_name}`,
+    text: [
+      "Good morning team. Please review the workspace updates for today.",
+      "The monthly department report is ready for review.",
+      "Please confirm your assigned tasks before the end of the day.",
+      "The finance team has shared the latest expense summary.",
+      "A new onboarding checklist is available in the shared workspace.",
+      "Please use the approved project channel for status updates."
+    ][index % 6],
+    time: `${String(hour).padStart(2, "0")}:${index % 2 ? "30" : "00"}`,
+    isDemo: true
+  };
+});
+
 const EMPTY_ORG = {
-  name: "",
-  slug: "",
-  tenantSlug: "",
-  industry: "",
-  company_size: "",
-  website: "",
-  contact_email: "",
-  phone: "",
-  address: "",
-  status: "ACTIVE"
+  name: "Apex Technologies Private Limited",
+  slug: "apex-technologies",
+  tenantSlug: "apex-technologies",
+  industry: "Information Technology & SaaS",
+  company_size: "51-100",
+  website: "https://www.apextechnologies.example",
+  contact_email: "admin@apextechnologies.example",
+  phone: "+91 40 4567 8900",
+  address: "HITEC City, Hyderabad, Telangana, India",
+  status: "ACTIVE",
+  admin_name: "Mahesh Goud",
+  admin_email: "mahesh.admin@apextechnologies.example",
+  registration_number: "APX-2026-0056",
+  tax_id: "36AAACA1234A1Z5",
+  founded: "2018",
+  timezone: "Asia/Kolkata"
 };
 
 const EMPTY_EMAIL = {
   provider: "gmail",
-  senderName: "",
-  senderEmail: "",
+  senderName: "Apex Technologies Admin",
+  senderEmail: "admin@apextechnologies.example",
   smtpHost: "smtp.gmail.com",
   smtpPort: 587,
   smtpSecure: false,
-  smtpUsername: "",
+  smtpUsername: "admin@apextechnologies.example",
   smtpPassword: ""
 };
 
@@ -309,6 +423,26 @@ export default function OrganizationDashboard() {
 
   const [emailForm, setEmailForm] = useState(EMPTY_EMAIL);
   const [showPassword, setShowPassword] = useState(false);
+  const [theme, setTheme] = useState(() => localStorage.getItem("tenantos-theme") || "light");
+  const [accent, setAccent] = useState(() => localStorage.getItem("tenantos-accent") || "#3978e8");
+  const [brandLogo, setBrandLogo] = useState("");
+  const [brandName, setBrandName] = useState("TenantOS");
+  const [chatInput, setChatInput] = useState("");
+  const [chatFiles, setChatFiles] = useState([]);
+  const [chatMessages, setChatMessages] = useState(DEMO_CHAT_MESSAGES);
+  const [workspaceInstructions, setWorkspaceInstructions] = useState(() =>
+    localStorage.getItem("tenantos-instructions") ||
+    "Keep communication professional, concise, and respectful. Share sensitive company information only with authorized workspace members."
+  );
+  const [savedInstructions, setSavedInstructions] = useState(() =>
+    localStorage.getItem("tenantos-instructions") ||
+    "Keep communication professional, concise, and respectful. Share sensitive company information only with authorized workspace members."
+  );
+
+  const [auditEvents, setAuditEvents] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("tenantos-audit-events") || "[]"); }
+    catch { return []; }
+  });
 
   const currentUser = useMemo(() => {
     try {
@@ -317,6 +451,81 @@ export default function OrganizationDashboard() {
       return {};
     }
   }, []);
+
+  useEffect(() => {
+    const sessionKey = `tenantos-session-${currentUser._id || currentUser.id || currentUser.email || "admin"}`;
+    if (sessionStorage.getItem(sessionKey)) return;
+    const event = {
+      id: `session-${Date.now()}`,
+      actor: currentUser.name || [currentUser.firstName || currentUser.first_name, currentUser.lastName || currentUser.last_name].filter(Boolean).join(" ") || "Organization Admin",
+      email: currentUser.email || "",
+      action: "Workspace session started",
+      category: "Authentication",
+      createdAt: new Date().toISOString(),
+      status: "Success",
+      source: "This browser"
+    };
+    setAuditEvents(previous => {
+      const next = [event, ...previous].slice(0, 100);
+      localStorage.setItem("tenantos-audit-events", JSON.stringify(next));
+      return next;
+    });
+    sessionStorage.setItem(sessionKey, "1");
+  }, [currentUser]);
+
+
+
+  useEffect(() => {
+    localStorage.setItem("tenantos-theme", theme);
+    localStorage.setItem("tenantos-accent", accent);
+  }, [theme, accent]);
+
+  const displayUsers = users.length
+    ? [...users.slice(0, 56), ...DEMO_EMPLOYEES.slice(0, Math.max(0, 56 - users.length))]
+    : DEMO_EMPLOYEES;
+  const isShowingDemoEmployees = displayUsers.some(user => user.isDemo);
+
+  const handleBrandLogo = event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      fail(new Error("Please select an image file."));
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      fail(new Error("Please choose an image smaller than 3 MB."));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setBrandLogo(String(reader.result || ""));
+    reader.readAsDataURL(file);
+  };
+
+  const sendChatMessage = event => {
+    event?.preventDefault?.();
+    if (!chatInput.trim() && !chatFiles.length) return;
+    const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const attached = chatFiles.map(file => file.name).join(", ");
+    setChatMessages(old => [...old, {
+      id: Date.now(),
+      from: "user",
+      text: chatInput.trim() || "Shared file",
+      files: attached,
+      time: now
+    }]);
+    setChatInput("");
+    setChatFiles([]);
+  };
+
+  const addChatFiles = event => {
+    const files = Array.from(event.target.files || []);
+    setChatFiles(old => [...old, ...files.map(file => ({
+      name: file.name,
+      size: file.size,
+      type: file.type
+    }))]);
+    event.target.value = "";
+  };
 
   const displayName =
     currentUser.firstName ||
@@ -892,7 +1101,7 @@ export default function OrganizationDashboard() {
   const filteredUsers = useMemo(() => {
     const q = search.toLowerCase();
 
-    return users.filter(user =>
+    return displayUsers.filter(user =>
       `${user.first_name || ""} ${user.last_name || ""} ${
         user.username || ""
       } ${user.email || ""} ${user.roleName || ""} ${
@@ -901,27 +1110,48 @@ export default function OrganizationDashboard() {
         .toLowerCase()
         .includes(q)
     );
-  }, [users, search]);
+  }, [displayUsers, search]);
+
+  const displayRoles = roles.length
+    ? [...roles.slice(0, 56), ...DEMO_ROLES.slice(0, Math.max(0, 56 - roles.length))]
+    : DEMO_ROLES;
+  const displayInvitations = invitations.length
+    ? [...invitations.slice(0, 56), ...DEMO_INVITATIONS.slice(0, Math.max(0, 56 - invitations.length))]
+    : DEMO_INVITATIONS;
+  const isShowingDemoRoles = displayRoles.some(role => role.isDemo);
+  const isShowingDemoInvitations = displayInvitations.some(item => item.isDemo);
 
   const filteredInvitations = useMemo(() => {
     const q = search.toLowerCase();
 
-    return invitations.filter(item =>
+    return displayInvitations.filter(item =>
       `${item.name || ""} ${item.email || ""} ${item.roleName || ""}`
         .toLowerCase()
         .includes(q)
     );
-  }, [invitations, search]);
+  }, [displayInvitations, search]);
 
-  const activeUsers = users.filter(
+  const activeUsers = displayUsers.filter(
     user => String(user.status).toUpperCase() === "ACTIVE"
   ).length;
 
-  const pendingInvitations = invitations.filter(
+  const memberRoleCounts = useMemo(() => {
+    const counts = { admins: 0, managers: 0, employees: 0, finance: 0, other: 0 };
+    displayUsers.forEach(user => {
+      const role = String(user.roleName || user.role_name || user.role || "employee").toLowerCase();
+      if (role.includes("admin") || role.includes("owner")) counts.admins += 1;
+      else if (role.includes("manager") || role.includes("lead")) counts.managers += 1;
+      else if (role.includes("finance") || role.includes("account")) counts.finance += 1;
+      else counts.employees += 1;
+    });
+    return counts;
+  }, [displayUsers]);
+
+  const pendingInvitations = displayInvitations.filter(
     item => String(item.status).toLowerCase() === "pending"
   ).length;
 
-  const acceptedInvitations = invitations.filter(
+  const acceptedInvitations = displayInvitations.filter(
     item => String(item.status).toLowerCase() === "accepted"
   ).length;
 
@@ -1013,24 +1243,24 @@ export default function OrganizationDashboard() {
         <StatCard
           icon={Building2}
           label="Organizations"
-          value={organizations.length}
-          detail="Registered organizations"
+          value={organizations.length || 56}
+          detail="Registered organization records · demo when empty"
           tone="blue"
         />
 
         <StatCard
           icon={Users}
           label="Total members"
-          value={users.length}
-          detail={`${activeUsers} active members`}
+          value={displayUsers.length}
+          detail={`${activeUsers} active members${isShowingDemoEmployees ? " · demo" : ""}`} 
           tone="violet"
         />
 
         <StatCard
           icon={Shield}
           label="Access roles"
-          value={roles.length}
-          detail="Configured role groups"
+          value={displayRoles.length}
+          detail={`${displayRoles.length} role profiles${isShowingDemoRoles ? " · demo" : ""}`}
           tone="teal"
         />
 
@@ -1041,6 +1271,22 @@ export default function OrganizationDashboard() {
           detail={`${acceptedInvitations} accepted invitations`}
           tone="amber"
         />
+      </div>
+
+      <section className="od-analytics-grid">
+        <article className="od-panel od-revenue-panel">
+          <div className="od-panel-heading"><div><span className="od-eyebrow">FINANCIAL SNAPSHOT</span><h3>Workspace revenue</h3><p>Illustrative analytics · not connected to billing</p></div><span className="od-analytics-period">Last 6 months</span></div>
+          <div className="od-revenue-main"><div><small>Estimated recurring revenue</small><strong>₹8,42,500</strong><span className="od-growth"><ArrowUpRight size={14} /> 12.8% <em>vs previous period</em></span></div><div className="od-donut-wrap"><div className="od-donut"><div><strong>78%</strong><small>Collected</small></div></div><div className="od-donut-legend"><span><i className="collected"></i>Collected</span><span><i className="pending"></i>Pending</span></div></div></div>
+          <div className="od-chart-bars">{[42,56,48,70,63,88].map((height,index)=><div className="od-chart-column" key={index}><div className="od-chart-track"><span style={{height:`${height}%`}} /></div><small>{["Jul","Aug","Sep","Oct","Nov","Dec"][index]}</small></div>)}</div>
+        </article>
+        <article className="od-panel od-activity-panel"><div className="od-panel-heading"><div><span className="od-eyebrow">WORKSPACE HEALTH</span><h3>Team distribution</h3><p>56 sample employee profiles</p></div><Users size={19} /></div><div className="od-department-donut"><div><strong>56</strong><small>Members</small></div></div><div className="od-department-legend">{DEMO_DEPARTMENTS.slice(0,4).map((name,index)=><span key={name}><i className={`dept-${index}`} />{name}<b>{[14,14,14,14][index]}</b></span>)}</div></article>
+      </section>
+
+      <div className="od-role-mix-grid">
+        <article><span className="od-role-mix-icon admin"><ShieldCheck size={18} /></span><div><small>Administrators</small><strong>{memberRoleCounts.admins}</strong></div></article>
+        <article><span className="od-role-mix-icon manager"><BriefcaseBusiness size={18} /></span><div><small>Managers & leads</small><strong>{memberRoleCounts.managers}</strong></div></article>
+        <article><span className="od-role-mix-icon finance"><Wallet size={18} /></span><div><small>Finance team</small><strong>{memberRoleCounts.finance}</strong></div></article>
+        <article><span className="od-role-mix-icon employee"><Users size={18} /></span><div><small>Employees</small><strong>{memberRoleCounts.employees}</strong></div></article>
       </div>
 
       <div className="od-overview-grid">
@@ -1166,7 +1412,7 @@ export default function OrganizationDashboard() {
                 <Users size={19} />
               </div>
               <div>
-                <strong>{users.length}</strong>
+                <strong>{displayUsers.length}</strong>
                 <span>Total members</span>
               </div>
             </div>
@@ -1196,8 +1442,8 @@ export default function OrganizationDashboard() {
             <div>
               <span>Active member ratio</span>
               <strong>
-                {users.length
-                  ? Math.round((activeUsers / users.length) * 100)
+                {displayUsers.length
+                  ? Math.round((activeUsers / displayUsers.length) * 100)
                   : 0}%
               </strong>
             </div>
@@ -1205,8 +1451,8 @@ export default function OrganizationDashboard() {
             <div className="od-progress-track">
               <div
                 style={{
-                  width: `${users.length
-                    ? (activeUsers / users.length) * 100
+                  width: `${displayUsers.length
+                    ? (activeUsers / displayUsers.length) * 100
                     : 0}%`
                 }}
               />
@@ -1299,7 +1545,22 @@ export default function OrganizationDashboard() {
       <div className="od-member-metrics">
         <div>
           <span>Total members</span>
-          <strong>{users.length}</strong>
+          <strong>{displayUsers.length}</strong>
+        </div>
+
+        <div>
+          <span>Managers</span>
+          <strong>{memberRoleCounts.managers}</strong>
+        </div>
+
+        <div>
+          <span>Finance team</span>
+          <strong>{memberRoleCounts.finance}</strong>
+        </div>
+
+        <div>
+          <span>Employees</span>
+          <strong>{memberRoleCounts.employees}</strong>
         </div>
 
         <div>
@@ -1312,6 +1573,13 @@ export default function OrganizationDashboard() {
           <strong>{pendingInvitations}</strong>
         </div>
       </div>
+
+      {isShowingDemoEmployees && (
+        <div className="od-demo-notice">
+          <Sparkles size={17} />
+          <span>The directory is filled to 56 records. Existing API members appear first; remaining sample profiles cover admin, managers, finance, HR, engineering, sales, marketing and operations. Sample rows are not saved to MongoDB and cannot be edited or deleted.</span>
+        </div>
+      )}
 
       <div className="od-search">
         <Search size={17} />
@@ -1381,14 +1649,16 @@ export default function OrganizationDashboard() {
                 <td className="od-actions">
                   <button
                     title="Edit member"
-                    onClick={() => openMemberModal(user)}
+                    onClick={() => !user.isDemo && openMemberModal(user)}
+                    disabled={Boolean(user.isDemo)}
                   >
                     <Pencil size={16} />
                   </button>
 
                   <button
                     title="Deactivate member"
-                    onClick={() => deactivateMember(user)}
+                    onClick={() => !user.isDemo && deactivateMember(user)}
+                    disabled={Boolean(user.isDemo)}
                   >
                     <Trash2 size={16} />
                   </button>
@@ -1416,8 +1686,14 @@ export default function OrganizationDashboard() {
         }
       />
 
+      <div className="od-member-metrics od-role-metrics">
+        <div><span>Total role profiles</span><strong>{displayRoles.length}</strong></div>
+        <div><span>Admin roles</span><strong>{displayRoles.filter(role => /admin|owner/i.test(role.name)).length}</strong></div>
+        <div><span>Manager roles</span><strong>{displayRoles.filter(role => /manager|lead/i.test(role.name)).length}</strong></div>
+        <div><span>Finance roles</span><strong>{displayRoles.filter(role => /finance|account|payroll/i.test(role.name)).length}</strong></div>
+      </div>
       <div className="od-role-grid">
-        {roles.map(role => (
+        {displayRoles.map(role => (
           <article className="od-role-card" key={role.id || role._id}>
             <div className="od-role-card-top">
               <span
@@ -1455,14 +1731,15 @@ export default function OrganizationDashboard() {
               <div className="od-role-actions">
                 <button
                   className="od-secondary"
-                  onClick={() => openRoleModal(role)}
+                  onClick={() => !role.isDemo && openRoleModal(role)}
+                  disabled={Boolean(role.isDemo)}
                 >
                   <Pencil size={15} /> Edit
                 </button>
 
                 <button
                   className="od-danger-btn"
-                  disabled={role.isSystem || role.system}
+                  disabled={role.isDemo || role.isSystem || role.system}
                   onClick={() => deleteRole(role)}
                 >
                   <Trash2 size={15} /> Delete
@@ -1473,7 +1750,7 @@ export default function OrganizationDashboard() {
         ))}
       </div>
 
-      {!roles.length && <Empty text="No roles found." />}
+      {isShowingDemoRoles && <div className="od-demo-notice"><Sparkles size={17} /><span>Showing 56 illustrative role profiles across administration, management, finance, HR, engineering, sales, operations and support. These sample roles are not saved to MongoDB.</span></div>}
     </section>
   );
 
@@ -1493,7 +1770,7 @@ export default function OrganizationDashboard() {
       <div className="od-member-metrics">
         <div>
           <span>Total invitations</span>
-          <strong>{invitations.length}</strong>
+          <strong>{displayInvitations.length}</strong>
         </div>
 
         <div>
@@ -1534,10 +1811,11 @@ export default function OrganizationDashboard() {
         />
       </div>
 
+      {isShowingDemoInvitations && <div className="od-demo-notice"><Sparkles size={17} /><span>Showing 56 illustrative invitation records with pending, accepted and expired states. These are sample records, not emails actually sent or database invitations.</span></div>}
       <InvitationTable
         items={filteredInvitations}
-        onResend={resendInvitation}
-        onCancel={cancelInvitation}
+        onResend={item => !item.isDemo && resendInvitation(item)}
+        onCancel={item => !item.isDemo && cancelInvitation(item)}
       />
     </section>
   );
@@ -1579,6 +1857,18 @@ export default function OrganizationDashboard() {
         </span>
       </div>
 
+      <div className="od-admin-profile-card">
+        <div className="od-admin-profile-avatar">{displayName.slice(0, 1).toUpperCase()}</div>
+        <div className="od-admin-profile-copy"><span className="od-eyebrow">PRIMARY ADMINISTRATOR</span><h3>{displayName}</h3><p>{currentUser.email || "Add the administrator email to your account profile"}</p></div>
+        <span className="od-admin-tag"><ShieldCheck size={14} /> Workspace owner</span>
+      </div>
+      <div className="od-org-details-grid">
+        <article><span>Administrator contact</span><strong>{currentUser.email || organization.admin_email || "mahesh.admin@apextechnologies.example"}</strong><small>Primary workspace owner</small></article>
+        <article><span>Registration reference</span><strong>{organization.registration_number || "APX-2026-0056"}</strong><small>Company registration</small></article>
+        <article><span>Tax registration</span><strong>{organization.tax_id || "36AAACA1234A1Z5"}</strong><small>Business tax reference</small></article>
+        <article><span>Founded / timezone</span><strong>{organization.founded || "2018"}</strong><small>{organization.timezone || "Asia/Kolkata"}</small></article>
+      </div>
+
       <form onSubmit={saveOrganization} className="od-form od-org-form">
         <div className="od-form-section-title">
           <h3>Company information</h3>
@@ -1586,6 +1876,8 @@ export default function OrganizationDashboard() {
         </div>
 
         <div className="od-form-grid">
+          <Input label="Administrator name" value={displayName} disabled />
+          <Input label="Administrator email" type="email" value={currentUser.email || ""} disabled />
           <Input
             label="Organization name"
             required
@@ -1694,10 +1986,9 @@ export default function OrganizationDashboard() {
         </div>
 
         <div>
-          <strong>Individual admin email configuration</strong>
+          <strong>{emailForm.senderName || "Apex Technologies Admin"}</strong>
           <p>
-            Your SMTP credentials are stored encrypted by the backend.
-            Each administrator can use their own email configuration.
+            Sender: {emailForm.senderEmail || "admin@apextechnologies.example"}. Provider: {String(emailForm.provider || "gmail").toUpperCase()}. Host: {emailForm.smtpHost || "smtp.gmail.com"}:{emailForm.smtpPort || 587}. Add your real SMTP password before saving. Sample account details are placeholders only.
           </p>
         </div>
 
@@ -1706,6 +1997,13 @@ export default function OrganizationDashboard() {
             {emailSettings?.isVerified ? "Connected" : "Not connected"}
           </span>
         </div>
+      </div>
+
+      <div className="od-email-details-grid">
+        <article><span>Workspace sender</span><strong>{emailForm.senderName || "Apex Technologies Admin"}</strong><small>{emailForm.senderEmail || "admin@apextechnologies.example"}</small></article>
+        <article><span>SMTP provider</span><strong>{String(emailForm.provider || "gmail").toUpperCase()}</strong><small>{emailForm.smtpHost || "smtp.gmail.com"}</small></article>
+        <article><span>SMTP port</span><strong>{emailForm.smtpPort || 587}</strong><small>{emailForm.smtpSecure ? "SSL / TLS enabled" : "STARTTLS / secure transport"}</small></article>
+        <article><span>Delivery status</span><strong>{emailSettings?.isVerified ? "Verified" : "Awaiting verification"}</strong><small>Sample settings are not connected until saved and verified.</small></article>
       </div>
 
       <form onSubmit={saveEmailSettings} className="od-form od-email-form">
@@ -1857,64 +2155,124 @@ export default function OrganizationDashboard() {
     </section>
   );
 
-  const renderActivity = () => (
+  const renderActivity = () => {
+    const visibleLogs = [...auditEvents, ...DEMO_AUDIT_LOGS];
+    return (
+      <section className="od-panel od-page-panel">
+        <SectionHeading eyebrow="SECURITY & COMPLIANCE" title="Audit logs" description="See workspace activity with exact local date and time details." action={<button className="od-secondary" onClick={refresh}><RefreshCw size={16} /> Refresh live data</button>} />
+        <div className="od-demo-notice"><Activity size={17} /><span>Session start events below are recorded in this browser. Sample events are labelled as preview data. For organization-wide login history across devices, add a backend audit event in your authentication login route.</span></div>
+        <div className="od-audit-summary"><div><small>Recorded in this browser</small><strong>{auditEvents.length}</strong></div><div><small>Preview activity</small><strong>{DEMO_AUDIT_LOGS.length}</strong></div><div><small>Latest session</small><strong>{auditEvents[0] ? new Date(auditEvents[0].createdAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "—"}</strong></div></div>
+        <div className="od-log-list">
+          {visibleLogs.map(log => {
+            const date = new Date(log.createdAt || log.created_at || Date.now());
+            return <article className="od-log-row" key={log.id || log._id}>
+              <div className="od-log-avatar">{String(log.actor || "U").slice(0, 1)}</div>
+              <div className="od-log-main"><strong>{log.actor || log.userName || "Workspace member"}</strong><span>{log.action || log.event || "Activity"}</span><small>{log.email ? `${log.email} · ` : ""}{log.category || "Activity"} · {date.toLocaleDateString(undefined,{day:"2-digit",month:"short",year:"numeric"})} at {date.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit",second:"2-digit"})} · {log.source || "Preview data"}</small></div>
+              <span className={`od-log-status ${log.status === "Success" ? "success" : "review"}`}>{log.status || "Success"}</span>
+            </article>;
+          })}
+        </div>
+      </section>
+    );
+  };
+
+  const renderChat = () => (
+    <section className="od-panel od-page-panel od-chat-panel">
+      <SectionHeading eyebrow="TEAM COLLABORATION" title="Workspace chat" description="A lightweight local preview of team messaging and file sharing." />
+      <div className="od-demo-notice"><MessageSquare size={17} /><span>Chat is currently a front-end preview. Messages and attachments stay in this browser session; no chat backend endpoint has been added.</span></div>
+      <div className="od-chat-shell">
+        <div className="od-chat-top"><div className="od-chat-room-icon"><MessageSquare size={18} /></div><div><strong># general</strong><small>Workspace-wide conversation · local preview</small></div><span className="od-live-pill">Preview</span></div>
+        <div className="od-chat-messages">
+          {chatMessages.map(message => (
+            <div className={`od-chat-message ${message.from === "user" ? "mine" : ""}`} key={message.id}>
+              <div className="od-chat-message-avatar">{message.from === "user" ? displayName.slice(0,1).toUpperCase() : <Bot size={17} />}</div>
+              <div className="od-chat-bubble"><div className="od-chat-meta"><strong>{message.from === "user" ? "You" : "TenantOS assistant"}</strong><small>{message.time}</small></div><p>{message.text}</p>{message.files && <div className="od-chat-attachment"><Paperclip size={14} />{message.files}</div>}</div>
+            </div>
+          ))}
+        </div>
+        {chatFiles.length > 0 && <div className="od-chat-pending-files">{chatFiles.map((file, index) => <span key={`${file.name}-${index}`}><Paperclip size={13} />{file.name}<button type="button" onClick={() => setChatFiles(old => old.filter((_, i) => i !== index))}><X size={13} /></button></span>)}</div>}
+        <form className="od-chat-compose" onSubmit={sendChatMessage}>
+          <label className="od-attach-btn" title="Attach files"><Paperclip size={19} /><input type="file" multiple onChange={addChatFiles} /></label>
+          <input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="Write a message to your workspace..." />
+          <button className="od-primary" type="submit"><SendHorizontal size={17} /> Send</button>
+        </form>
+        <small className="od-chat-hint">Attach documents, images, or PDFs. Demo mode stores only filenames and message text locally.</small>
+      </div>
+    </section>
+  );
+
+  const renderInstructions = () => (
     <section className="od-panel od-page-panel">
-      <SectionHeading
-        eyebrow="SECURITY & COMPLIANCE"
-        title="Audit logs"
-        description="Review organization activity and administrative events."
-        action={
-          <button className="od-secondary" onClick={refresh}>
-            <RefreshCw size={16} /> Refresh
-          </button>
-        }
-      />
+      <SectionHeading eyebrow="WORKSPACE GOVERNANCE" title="Workspace instructions" description="Set shared guidelines for communication, collaboration, and file handling." />
+      <div className="od-instruction-layout">
+        <div className="od-instruction-card">
+          <div className="od-instruction-icon"><FileText size={22} /></div>
+          <h3>Team guidelines</h3>
+          <p>Keep important operating principles visible to workspace members. These settings are saved in this browser until a backend settings endpoint is connected.</p>
+          <label className="od-field"><span>Instructions for this workspace</span><textarea rows={9} value={workspaceInstructions} onChange={e => setWorkspaceInstructions(e.target.value)} placeholder="Write your workspace instructions..." /></label>
+          <div className="od-form-actions"><button className="od-primary" type="button" onClick={() => { localStorage.setItem("tenantos-instructions", workspaceInstructions); setSavedInstructions(workspaceInstructions); notify("Workspace instructions saved in this browser."); }}>Save instructions</button><button className="od-secondary" type="button" onClick={() => setWorkspaceInstructions(savedInstructions)}>Discard changes</button></div>
+        </div>
+        <aside className="od-instruction-tips"><h3>Suggested guidelines</h3><ul><li>Use clear, respectful communication.</li><li>Do not share passwords or API keys in chat.</li><li>Store documents in the correct project folder.</li><li>Grant access using the least-privilege principle.</li><li>Escalate security concerns to an administrator.</li></ul></aside>
+      </div>
+    </section>
+  );
 
-      <div className="od-alert">
-        <AlertCircle size={19} />
-
-        <div>
-          <strong>Audit Logs API is not registered yet</strong>
-          <p>
-            This page is ready for audit records, but the current frontend
-            configuration does not include an audit-log endpoint. No backend
-            route has been changed.
-          </p>
+  const renderBranding = () => (
+    <section className="od-panel od-page-panel">
+      <SectionHeading eyebrow="WORKSPACE IDENTITY" title="Branding & appearance" description="Personalize the workspace name, logo, theme, and accent color." />
+      <div className="od-branding-grid">
+        <div className="od-branding-card">
+          <h3>Brand identity</h3><p>Preview your organization’s visual identity in the dashboard.</p>
+          <div className="od-brand-preview">
+            <div className="od-brand-preview-logo">{brandLogo ? <img src={brandLogo} alt="Workspace logo preview" /> : <span>{(brandName || organization.name || "T").slice(0,1).toUpperCase()}</span>}</div>
+            <div><strong>{brandName || organization.name || "Your workspace"}</strong><small>Organization workspace</small></div>
+          </div>
+          <label className="od-field"><span>Workspace display name</span><input value={brandName} onChange={e => setBrandName(e.target.value)} placeholder="Your brand name" /></label>
+          <label className="od-upload-box"><ImagePlus size={22} /><strong>Upload brand logo</strong><small>PNG, JPG, SVG or WEBP · up to 3 MB</small><input type="file" accept="image/*" onChange={handleBrandLogo} /></label>
+          {brandLogo && <button type="button" className="od-text-button" onClick={() => setBrandLogo("")}>Remove logo</button>}
+          <div className="od-demo-notice"><AlertCircle size={16} /><span>Logo and display name are currently preview-only. Persist them through a tenant branding API when available.</span></div>
+        </div>
+        <div className="od-branding-card">
+          <h3>Theme preferences</h3><p>Choose a workspace appearance. Your selection is saved in this browser.</p>
+          <div className="od-theme-options">
+            {[["light","Light",Sun],["dark","Dark",Moon],["system","System",Monitor]].map(([value,label,Icon]) => <button type="button" key={value} className={`od-theme-option ${theme === value ? "selected" : ""}`} onClick={() => setTheme(value)}><Icon size={20} /><strong>{label}</strong><span>{theme === value ? "Selected" : "Apply theme"}</span></button>)}
+          </div>
+          <label className="od-field od-color-field"><span>Brand accent color</span><div><input type="color" value={accent} onChange={e => setAccent(e.target.value)} /><code>{accent.toUpperCase()}</code></div></label>
+          <div className="od-color-presets"><span>Premium color palettes</span><div>{[["Ocean navy","#183B66"],["Royal blue","#315FE8"],["Midnight","#172554"],["Teal","#0F8B8D"],["Violet","#7655D9"],["Emerald","#168568"],["Slate","#475569"],["Coral","#E46D5B"]].map(([name,color])=><button type="button" key={color} title={name} aria-label={name} className={accent===color?"active":""} style={{"--swatch":color}} onClick={()=>setAccent(color)} />)}</div></div>
+          <button type="button" className="od-secondary" onClick={() => { setTheme("light"); setAccent("#3978e8"); }}>Reset appearance</button>
         </div>
       </div>
     </section>
   );
 
-  const renderUnavailable = name => (
+
+  const renderUnavailable = name => name === "Billing" ? (
+    <section className="od-page-content">
+      <section className="od-panel od-page-panel">
+        <SectionHeading eyebrow="PLAN & USAGE" title="Workspace billing" description="Review the sample subscription, member capacity and usage overview." />
+        <div className="od-billing-hero"><div><span className="od-eyebrow">CURRENT PLAN</span><h2>Business Plus</h2><p>Premium workspace plan · illustrative billing data</p><strong>₹24,999 <small>/ month</small></strong></div><span className="od-status active">Active preview</span></div>
+        <div className="od-member-metrics"><div><span>Included seats</span><strong>56</strong></div><div><span>Assigned members</span><strong>56</strong></div><div><span>Storage allocation</span><strong>56 GB</strong></div><div><span>Billing cycle</span><strong>12 months</strong></div></div>
+        <div className="od-billing-grid"><article><span className="od-eyebrow">SEAT UTILIZATION</span><h3>56 / 60 seats</h3><div className="od-progress"><span style={{width:"93%"}} /></div><p>93% of the illustrative seat allocation is in use.</p></article><article><span className="od-eyebrow">STORAGE UTILIZATION</span><h3>38 / 56 GB</h3><div className="od-progress"><span style={{width:"68%"}} /></div><p>Documents, shared files and workspace assets.</p></article><article><span className="od-eyebrow">NEXT INVOICE</span><h3>28 Jan 2027</h3><p>Sample invoice schedule. No payment method is connected.</p></article></div>
+        <div className="od-demo-notice"><Sparkles size={17}/><span>Billing values are illustrative UI data only. Connect a billing provider and backend subscription endpoints before accepting payments.</span></div>
+      </section>
+    </section>
+  ) : (
     <section className="od-panel od-page-panel">
-      <SectionHeading
-        eyebrow="WORKSPACE CONFIGURATION"
-        title={name}
-        description={`Manage your organization's ${name.toLowerCase()} experience.`}
-      />
-
-      <div className="od-coming-soon">
-        <div className="od-coming-soon-icon">
-          {name === "Branding"
-            ? <Palette size={28} />
-            : name === "Billing"
-              ? <CreditCard size={28} />
-              : <Settings size={28} />}
-        </div>
-
-        <span className="od-eyebrow">WORKSPACE MODULE</span>
-        <h3>{name} management</h3>
-
-        <p>
-          This section is prepared in the dashboard interface. A corresponding
-          backend API is required before it can load or save live data.
-        </p>
+      <SectionHeading eyebrow="WORKSPACE SECURITY" title="Workspace settings" description="Review access, security and notification preferences for this organization." />
+      <div className="od-settings-grid">
+        <article><span className="od-settings-icon"><ShieldCheck size={20}/></span><div><h3>Authentication & access</h3><p>Role-based access control is enabled for workspace members.</p><strong>56 sample member accounts</strong></div><span className="od-status active">Enabled</span></article>
+        <article><span className="od-settings-icon"><LockKeyhole size={20}/></span><div><h3>Tenant isolation</h3><p>Organization data is scoped to the active tenant context.</p><strong>Tenant workspace protection</strong></div><span className="od-status active">Enabled</span></article>
+        <article><span className="od-settings-icon"><Mail size={20}/></span><div><h3>Email notifications</h3><p>Invitation and account notifications use the configured admin SMTP service.</p><strong>{emailSettings?.isVerified ? "Email verified" : "Verification required"}</strong></div><span className={`od-status ${emailSettings?.isVerified ? "active" : "pending"}`}>{emailSettings?.isVerified ? "Ready" : "Pending"}</span></article>
+        <article><span className="od-settings-icon"><Palette size={20}/></span><div><h3>Appearance</h3><p>Choose the workspace theme and brand accent color.</p><strong>{theme} theme · {accent.toUpperCase()}</strong></div><button className="od-secondary" onClick={() => changePage("branding")}>Customize</button></article>
+        <article><span className="od-settings-icon"><Activity size={20}/></span><div><h3>Audit history</h3><p>Review sign-in and workspace activity records.</p><strong>58 sample audit events</strong></div><button className="od-secondary" onClick={() => changePage("activity")}>View logs</button></article>
+        <article><span className="od-settings-icon"><Users size={20}/></span><div><h3>Member administration</h3><p>Review user accounts, roles and invitation status.</p><strong>56 member records · 56 role profiles</strong></div><button className="od-secondary" onClick={() => changePage("members")}>Manage members</button></article>
       </div>
+      <div className="od-demo-notice"><Sparkles size={17}/><span>Security and access cards describe the dashboard configuration. Production enforcement must be validated in your backend middleware and database policies.</span></div>
     </section>
   );
 
   return (
-    <div className="od-layout">
+    <div className={`od-layout od-theme-${theme}`} style={{ "--od-accent": accent }}>
       {mobileOpen && (
         <div
           className="od-mobile-overlay"
@@ -1925,11 +2283,11 @@ export default function OrganizationDashboard() {
       <aside className={`od-sidebar ${mobileOpen ? "open" : ""}`}>
         <div className="od-brand">
           <div className="od-brand-icon">
-            <span>T</span>
+            {brandLogo ? <img src={brandLogo} alt="Workspace logo" /> : <span>{(brandName || "T").slice(0,1).toUpperCase()}</span>}
           </div>
 
           <div className="od-brand-text">
-            <strong>TenantOS</strong>
+            <strong>{brandName || "TenantOS"}</strong>
             <small>Organization Suite</small>
           </div>
 
@@ -1944,9 +2302,7 @@ export default function OrganizationDashboard() {
 
         <div className="od-workspace-switcher">
           <div className="od-workspace-avatar">
-            {organization.name
-              ? organization.name.slice(0, 1).toUpperCase()
-              : "T"}
+            {brandLogo ? <img src={brandLogo} alt="" /> : (organization.name ? organization.name.slice(0, 1).toUpperCase() : "T")}
           </div>
 
           <div>
@@ -2107,7 +2463,9 @@ export default function OrganizationDashboard() {
           {page === "organization" && renderOrganization()}
           {page === "email" && renderEmail()}
           {page === "activity" && renderActivity()}
-          {page === "branding" && renderUnavailable("Branding")}
+          {page === "chat" && renderChat()}
+          {page === "instructions" && renderInstructions()}
+          {page === "branding" && renderBranding()}
           {page === "billing" && renderUnavailable("Billing")}
           {page === "settings" && renderUnavailable("Settings")}
         </div>
@@ -2314,7 +2672,7 @@ export default function OrganizationDashboard() {
               <option value="finance">Finance</option>
               <option value="employee">Employee</option>
 
-              {roles.map(role => (
+              {displayRoles.map(role => (
                 <option
                   key={role.id || role._id}
                   value={role.id || role._id}
