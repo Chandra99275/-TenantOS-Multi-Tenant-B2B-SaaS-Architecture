@@ -1,6 +1,19 @@
 
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  UserRound,
+  Mail,
+  LockKeyhole,
+  CheckCircle2,
+  AlertCircle,
+  ShieldCheck,
+  Building2,
+  BriefcaseBusiness,
+} from "lucide-react";
 import "./IndividualRegister.css";
 
 const API_BASE_URL = (
@@ -37,38 +50,47 @@ export default function IndividualRegister() {
     setSuccess("");
   };
 
+  const validateForm = () => {
+    const name = form.name.trim();
+    const email = form.email.trim().toLowerCase();
+
+    if (!name || !email || !form.password || !form.confirmPassword) {
+      return "Please complete all fields.";
+    }
+
+    if (name.length < 2) {
+      return "Full name must contain at least 2 characters.";
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return "Please enter a valid email address.";
+    }
+
+    if (form.password.length < 8) {
+      return "Password must contain at least 8 characters.";
+    }
+
+    if (!/(?=.*[A-Za-z])(?=.*\d)/.test(form.password)) {
+      return "Password must contain at least one letter and one number.";
+    }
+
+    if (form.password !== form.confirmPassword) {
+      return "Passwords do not match.";
+    }
+
+    return "";
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
 
     setError("");
     setSuccess("");
 
-    const name = form.name.trim();
-    const email = form.email.trim().toLowerCase();
-    const password = form.password;
+    const validationError = validateForm();
 
-    if (!name || !email || !password || !form.confirmPassword) {
-      setError("Please complete all fields.");
-      return;
-    }
-
-    if (name.length < 2) {
-      setError("Name must contain at least 2 characters.");
-      return;
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError("Please enter a valid email address.");
-      return;
-    }
-
-    if (password.length < 8) {
-      setError("Password must contain at least 8 characters.");
-      return;
-    }
-
-    if (password !== form.confirmPassword) {
-      setError("Passwords do not match.");
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
@@ -83,9 +105,9 @@ export default function IndividualRegister() {
         },
         credentials: "include",
         body: JSON.stringify({
-          name,
-          email,
-          password,
+          name: form.name.trim(),
+          email: form.email.trim().toLowerCase(),
+          password: form.password,
         }),
       });
 
@@ -98,12 +120,13 @@ export default function IndividualRegister() {
           result.errors?.[0]?.message ||
           (response.status === 409
             ? "This email is already registered. Please sign in."
-            : "Registration failed. Please try again.");
+            : response.status === 400
+              ? "Please check your registration details."
+              : "Registration failed. Please try again.");
 
         throw new Error(message);
       }
 
-      // Supports both { data: { token, user } } and { token, user }.
       const data = result.data || result;
 
       const accessToken =
@@ -115,31 +138,24 @@ export default function IndividualRegister() {
 
       const user = data.user || result.user;
 
-      if (!accessToken) {
+      if (!accessToken || !user) {
         throw new Error(
-          "Registration completed, but the server did not return an authentication token. Check your backend response."
+          "Registration response is incomplete. Check your backend response."
         );
       }
 
-      if (!user) {
+      // Individual registration must receive an employee/requester role.
+      const role = String(
+        user.role || user.roleName || user.role_name || ""
+      ).toLowerCase();
+
+      if (role && !["employee", "requester"].includes(role)) {
         throw new Error(
-          "Registration completed, but user information was not returned. Check your backend response."
+          "Unexpected account role received. Please contact support."
         );
       }
 
-      // The backend must assign the employee role.
-      if (
-        user.role &&
-        !["employee", "requester"].includes(
-          String(user.role).toLowerCase()
-        )
-      ) {
-        throw new Error(
-          "Your account was created with an unexpected role. Please contact support."
-        );
-      }
-
-      // Store authentication information consistently.
+      // Store authentication information.
       localStorage.setItem("token", accessToken);
       localStorage.setItem("accessToken", accessToken);
       localStorage.setItem("authToken", accessToken);
@@ -149,9 +165,12 @@ export default function IndividualRegister() {
         localStorage.setItem("tenant", JSON.stringify(data.tenant));
       }
 
-      setSuccess("Account created successfully!");
+      if (data.refreshToken) {
+        localStorage.setItem("refreshToken", data.refreshToken);
+      }
 
-      // Redirect to the employee dashboard.
+      setSuccess("Your account has been created successfully!");
+
       navigate("/employee/dashboard", {
         replace: true,
         state: {
@@ -171,68 +190,93 @@ export default function IndividualRegister() {
 
   return (
     <main className="individual-register-page">
-      <div className="individual-register-glow glow-one" />
-      <div className="individual-register-glow glow-two" />
+      <div className="individual-background-shape shape-one" />
+      <div className="individual-background-shape shape-two" />
 
       <section className="individual-register-shell">
-        {/* LEFT BRAND SECTION */}
-        <div className="individual-register-brand">
+
+        {/* LEFT BRAND PANEL */}
+
+        <aside className="individual-register-brand">
+
           <Link to="/" className="individual-brand-logo">
             <span className="individual-brand-icon">T</span>
             <span>TenantOS</span>
           </Link>
 
           <div className="individual-brand-content">
+
             <span className="individual-eyebrow">
-              YOUR PERSONAL WORKSPACE
+              PERSONAL WORKSPACE
             </span>
 
             <h1>
-              Your work.
+              Work smarter.
               <br />
-              <span>Your space.</span>
+              <span>Grow together.</span>
             </h1>
 
             <p>
-              Create your personal TenantOS account and manage
-              your everyday work from one simple workspace.
+              Create your personal TenantOS account and bring
+              your everyday work, tasks and productivity into
+              one organized workspace.
             </p>
 
             <div className="individual-benefits">
+
               <div className="individual-benefit">
-                <span className="benefit-check">✓</span>
+                <div className="benefit-icon">
+                  <UserRound size={19} />
+                </div>
+
                 <div>
-                  <strong>Simple account setup</strong>
-                  <small>No organization registration required.</small>
+                  <strong>Personal workspace</strong>
+                  <small>
+                    Manage your individual work profile.
+                  </small>
                 </div>
               </div>
 
               <div className="individual-benefit">
-                <span className="benefit-check">✓</span>
+                <div className="benefit-icon">
+                  <BriefcaseBusiness size={19} />
+                </div>
+
                 <div>
-                  <strong>Your own workspace</strong>
-                  <small>Access your personal employee dashboard.</small>
+                  <strong>Manage your work</strong>
+                  <small>
+                    Access tasks and employee activities.
+                  </small>
                 </div>
               </div>
 
               <div className="individual-benefit">
-                <span className="benefit-check">✓</span>
+                <div className="benefit-icon">
+                  <ShieldCheck size={19} />
+                </div>
+
                 <div>
-                  <strong>Secure access</strong>
-                  <small>Your account is protected by authentication.</small>
+                  <strong>Secure account access</strong>
+                  <small>
+                    Protected authentication and account access.
+                  </small>
                 </div>
               </div>
+
             </div>
           </div>
 
           <div className="individual-brand-footer">
-            © {new Date().getFullYear()} TenantOS
+            <span>© {new Date().getFullYear()} TenantOS</span>
             <span>Built for productive teams and individuals.</span>
           </div>
-        </div>
 
-        {/* RIGHT REGISTRATION FORM */}
-        <div className="individual-register-panel">
+        </aside>
+
+        {/* RIGHT REGISTRATION PANEL */}
+
+        <section className="individual-register-panel">
+
           <div className="individual-mobile-logo">
             <Link to="/" className="individual-brand-logo">
               <span className="individual-brand-icon">T</span>
@@ -241,59 +285,90 @@ export default function IndividualRegister() {
           </div>
 
           <div className="individual-form-heading">
+
             <span className="individual-form-eyebrow">
-              INDIVIDUAL ACCOUNT
+              CREATE PERSONAL ACCOUNT
             </span>
 
             <h2>Create your account</h2>
 
             <p>
-              Enter your details to get started with TenantOS.
+              Enter your information to get started with TenantOS.
             </p>
+
           </div>
 
           <form
             className="individual-register-form"
             onSubmit={handleSubmit}
+            noValidate
           >
-            <div className="individual-field">
-              <label htmlFor="individual-name">Full name</label>
 
-              <input
-                id="individual-name"
-                type="text"
-                name="name"
-                placeholder="Enter your full name"
-                value={form.name}
-                onChange={handleChange}
-                autoComplete="name"
-                minLength={2}
-                maxLength={100}
-                required
-                disabled={loading}
-              />
+            {/* FULL NAME */}
+
+            <div className="individual-field">
+
+              <label htmlFor="individual-name">
+                Full name
+              </label>
+
+              <div className="individual-input-wrap">
+                <UserRound size={18} />
+
+                <input
+                  id="individual-name"
+                  type="text"
+                  name="name"
+                  placeholder="Enter your full name"
+                  value={form.name}
+                  onChange={handleChange}
+                  autoComplete="name"
+                  minLength={2}
+                  maxLength={100}
+                  required
+                  disabled={loading}
+                />
+              </div>
+
             </div>
 
-            <div className="individual-field">
-              <label htmlFor="individual-email">Email address</label>
+            {/* EMAIL */}
 
-              <input
-                id="individual-email"
-                type="email"
-                name="email"
-                placeholder="you@example.com"
-                value={form.email}
-                onChange={handleChange}
-                autoComplete="email"
-                required
-                disabled={loading}
-              />
+            <div className="individual-field">
+
+              <label htmlFor="individual-email">
+                Email address
+              </label>
+
+              <div className="individual-input-wrap">
+                <Mail size={18} />
+
+                <input
+                  id="individual-email"
+                  type="email"
+                  name="email"
+                  placeholder="you@example.com"
+                  value={form.email}
+                  onChange={handleChange}
+                  autoComplete="email"
+                  required
+                  disabled={loading}
+                />
+              </div>
+
             </div>
 
-            <div className="individual-field">
-              <label htmlFor="individual-password">Password</label>
+            {/* PASSWORD */}
 
-              <div className="individual-password-wrap">
+            <div className="individual-field">
+
+              <label htmlFor="individual-password">
+                Password
+              </label>
+
+              <div className="individual-input-wrap">
+                <LockKeyhole size={18} />
+
                 <input
                   id="individual-password"
                   type={showPassword ? "text" : "password"}
@@ -315,21 +390,32 @@ export default function IndividualRegister() {
                     showPassword ? "Hide password" : "Show password"
                   }
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  {showPassword ? (
+                    <EyeOff size={18} />
+                  ) : (
+                    <Eye size={18} />
+                  )}
                 </button>
+
               </div>
 
               <small className="individual-field-hint">
-                Use at least 8 characters.
+                Minimum 8 characters, including a letter and number.
               </small>
+
             </div>
 
+            {/* CONFIRM PASSWORD */}
+
             <div className="individual-field">
+
               <label htmlFor="individual-confirm-password">
                 Confirm password
               </label>
 
-              <div className="individual-password-wrap">
+              <div className="individual-input-wrap">
+                <LockKeyhole size={18} />
+
                 <input
                   id="individual-confirm-password"
                   type={showConfirmPassword ? "text" : "password"}
@@ -349,33 +435,47 @@ export default function IndividualRegister() {
                     setShowConfirmPassword((value) => !value)
                   }
                   aria-label={
-                    showConfirmPassword ? "Hide password" : "Show password"
+                    showConfirmPassword
+                      ? "Hide password"
+                      : "Show password"
                   }
                 >
-                  {showConfirmPassword ? "Hide" : "Show"}
+                  {showConfirmPassword ? (
+                    <EyeOff size={18} />
+                  ) : (
+                    <Eye size={18} />
+                  )}
                 </button>
+
               </div>
+
             </div>
+
+            {/* ERROR MESSAGE */}
 
             {error && (
               <div
                 className="individual-message individual-error"
                 role="alert"
               >
-                <span>!</span>
-                {error}
+                <AlertCircle size={19} />
+                <span>{error}</span>
               </div>
             )}
+
+            {/* SUCCESS MESSAGE */}
 
             {success && (
               <div
                 className="individual-message individual-success"
                 role="status"
               >
-                <span>✓</span>
-                {success}
+                <CheckCircle2 size={19} />
+                <span>{success}</span>
               </div>
             )}
+
+            {/* SUBMIT */}
 
             <button
               type="submit"
@@ -390,11 +490,14 @@ export default function IndividualRegister() {
               ) : (
                 <>
                   Create personal account
-                  <span>→</span>
+                  <ArrowRight size={19} />
                 </>
               )}
             </button>
+
           </form>
+
+          {/* LOGIN */}
 
           <div className="individual-login-link">
             Already have an account?
@@ -405,22 +508,37 @@ export default function IndividualRegister() {
             <span>OR</span>
           </div>
 
+          {/* ORGANIZATION REGISTRATION */}
+
           <div className="individual-org-link">
-            <div>
-              <strong>Creating an organization?</strong>
-              <p>Set up a dedicated workspace for your company.</p>
+
+            <div className="individual-org-icon">
+              <Building2 size={21} />
             </div>
 
-            <Link to="/register">
-              Register organization →
-            </Link>
+            <div className="individual-org-content">
+              <strong>Register your organization</strong>
+
+              <p>
+                Create a dedicated workspace for your company
+                and manage your entire team.
+              </p>
+
+              <Link to="/register">
+                Register organization
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+
           </div>
 
           <p className="individual-terms">
             By creating an account, you agree to the TenantOS
             terms and privacy policy.
           </p>
-        </div>
+
+        </section>
+
       </section>
     </main>
   );
